@@ -1,301 +1,235 @@
-import { useMemo, useState } from "react";
-import {
-  ShoppingCart,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  CreditCard,
-  AlertCircle,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  useEntradas,
-  useVentas,
-  guardarVenta,
-  type ItemCarrito,
-} from "@/lib/hooks/useTurno";
+import { useMemo, useState } from "react"
+import { Plus, Minus, CheckCircle2, CreditCard, AlertCircle, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { useEntradas, useVentas, guardarVenta, type ItemCarrito } from "@/lib/hooks/useTurno"
 
 export default function Ventas() {
-  const entradas = useEntradas();
-  const ventas = useVentas();
+  const entradas = useEntradas()
+  const ventas = useVentas()
 
-  const [productoSeleccionado, setProductoSeleccionado] = useState("");
-  const [cantidad, setCantidad] = useState("1");
-  const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
-  const [metodoPago, setMetodoPago] = useState<"efectivo" | "transferencia">(
-    "efectivo",
-  );
-  const [procesando, setProcesando] = useState(false);
-  const [exito, setExito] = useState(false);
+  const [carrito, setCarrito] = useState<ItemCarrito[]>([])
+  const [metodoPago, setMetodoPago] = useState<"efectivo" | "transferencia">("efectivo")
+  const [procesando, setProcesando] = useState(false)
+  const [exito, setExito] = useState(false)
 
   const inventarioDisponible = useMemo(() => {
-    if (!entradas) return {};
-    const disponible: Record<number, number> = {};
-
-    entradas.forEach((e) => {
-      disponible[e.id] = e.cantidad;
-    });
-
-    ventas?.forEach((v) => {
-      v.detalles.forEach((d) => {
+    if (!entradas) return {}
+    const disponible: Record<number, number> = {}
+    
+    entradas.forEach(e => {
+      disponible[e.id] = e.cantidad
+    })
+    
+    ventas?.forEach(v => {
+      v.detalles.forEach(d => {
         if (disponible[d.entradaId] !== undefined) {
-          disponible[d.entradaId] -= d.cantidad;
+          disponible[d.entradaId] -= d.cantidad
         }
-      });
-    });
-
-    return disponible;
-  }, [entradas, ventas]);
+      })
+    })
+    
+    return disponible
+  }, [entradas, ventas])
 
   const productosParaVender = useMemo(() => {
-    if (!entradas) return [];
+    if (!entradas) return []
     return entradas
-      .map((e) => ({ ...e, stock: inventarioDisponible[e.id] || 0 }))
-      .filter((e) => e.stock > 0);
-  }, [entradas, inventarioDisponible]);
+      .map(e => ({ ...e, stock: inventarioDisponible[e.id] || 0 }))
+      .filter(e => e.stock > 0)
+  }, [entradas, inventarioDisponible])
 
-  const nombreProductoSeleccionado = productosParaVender.find(
-    (p) => String(p.id) === productoSeleccionado,
-  )?.nombre;
+  function sumarAlCarrito(prod: typeof productosParaVender[0]) {
+    const enCarrito = carrito.find(c => c.entradaId === prod.id)?.cantidad || 0
+    if ((enCarrito + 1) > prod.stock) return
 
-  function agregarAlCarrito() {
-    if (!productoSeleccionado) return;
-    const prod = productosParaVender.find(
-      (p) => p.id === Number(productoSeleccionado),
-    );
-    if (!prod) return;
-
-    const cant = Number(cantidad);
-    if (isNaN(cant) || cant <= 0) return;
-
-    const enCarrito =
-      carrito.find((c) => c.entradaId === prod.id)?.cantidad || 0;
-
-    if (enCarrito + cant > prod.stock) {
-      alert(`Solo quedan ${prod.stock} unidades de ${prod.nombre}`);
-      return;
-    }
-
-    setCarrito((prev) => {
-      const existe = prev.find((c) => c.entradaId === prod.id);
+    setCarrito(prev => {
+      const existe = prev.find(c => c.entradaId === prod.id)
       if (existe) {
-        return prev.map((c) =>
-          c.entradaId === prod.id ? { ...c, cantidad: c.cantidad + cant } : c,
-        );
+        return prev.map(c => c.entradaId === prod.id ? { ...c, cantidad: c.cantidad + 1 } : c)
       }
-      return [
-        ...prev,
-        {
-          entradaId: prod.id,
-          nombre: prod.nombre,
-          cantidad: cant,
-          precioUnitario: prod.precio,
-        },
-      ];
-    });
-
-    setProductoSeleccionado("");
-    setCantidad("1");
+      return [...prev, { entradaId: prod.id, nombre: prod.nombre, cantidad: 1, precioUnitario: prod.precio }]
+    })
   }
 
-  function quitarDelCarrito(index: number) {
-    setCarrito((prev) => prev.filter((_, i) => i !== index));
+  function restarDelCarrito(entradaId: number) {
+    setCarrito(prev => {
+      return prev.map(c => {
+        if (c.entradaId === entradaId) {
+          return { ...c, cantidad: c.cantidad - 1 }
+        }
+        return c
+      }).filter(c => c.cantidad > 0)
+    })
   }
 
-  const total = carrito.reduce(
-    (acc, item) => acc + item.cantidad * item.precioUnitario,
-    0,
-  );
+  const total = carrito.reduce((acc, item) => acc + (item.cantidad * item.precioUnitario), 0)
 
   async function cobrar() {
-    if (carrito.length === 0 || procesando) return;
-
-    setProcesando(true);
+    if (carrito.length === 0 || procesando) return
+    
+    setProcesando(true)
     try {
-      await guardarVenta(metodoPago, carrito);
-      setCarrito([]);
-      setExito(true);
-      setTimeout(() => setExito(false), 2000);
+      await guardarVenta(metodoPago, carrito)
+      setCarrito([])
+      setExito(true)
+      setTimeout(() => setExito(false), 2000)
     } catch (error) {
-      console.error("Error al guardar la venta:", error);
-      alert("Ocurrió un error al procesar la venta. Intente nuevamente.");
+      console.error("Error al guardar la venta:", error)
+      alert("Ocurrió un error al procesar la venta.")
     } finally {
-      setProcesando(false);
+      setProcesando(false)
     }
   }
 
   if (entradas?.length === 0) {
     return (
-      <div className="p-6 text-center mt-10">
-        <AlertCircle className="h-10 w-10 mx-auto text-amber-500 mb-2" />
+      <div className="h-full flex flex-col items-center justify-center p-6 text-center pb-[calc(4rem+var(--safe-bottom))] md:pb-0">
+        <AlertCircle className="h-10 w-10 text-amber-500 mb-2" />
         <h2 className="font-bold text-lg">No hay productos en caja</h2>
-        <p className="text-muted-foreground">
-          Ve a la pestaña de "Entrada" para registrar tu inventario primero.
-        </p>
+        <p className="text-muted-foreground">Ve a la pestaña de "Entrada" para registrar tu inventario primero.</p>
       </div>
-    );
+    )
   }
 
   return (
-    <div className="p-4 md:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl mx-auto">
-      {/* Columna Agregar */}
-      <div className="space-y-4">
-        <Card className="border-muted shadow-sm">
-          <CardHeader className="p-4 pb-1">
-            <CardTitle className="text-lg">Nueva venta</CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-2">
-            <div className="flex gap-2 items-center">
-              <div className="flex-1">
-                <Select
-                  value={productoSeleccionado}
-                  onValueChange={(val) => setProductoSeleccionado(val || "")}
+    /* h-full ocupa el 100% del main. pb-[...] protege el panel de cobro de la barra inferior */
+    <div className="h-full flex flex-col w-full max-w-4xl mx-auto overflow-hidden pb-[calc(4rem+var(--safe-bottom))] md:pb-0">
+      
+      {/* 1. ZONA DE PRODUCTOS (Scroll interno) */}
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-2">
+        <h2 className="text-lg font-bold mb-2">Productos</h2>
+        
+        {productosParaVender.length === 0 ? (
+          <div className="text-center p-6 bg-muted/30 rounded-xl text-muted-foreground border border-dashed">
+            No queda stock de ningún producto.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 pb-2">
+            {productosParaVender.map(p => {
+              const enCarrito = carrito.find(c => c.entradaId === p.id)?.cantidad || 0
+              const stockRestanteReal = p.stock - enCarrito
+              const subtotalProducto = enCarrito * p.precio
+              const estaSeleccionado = enCarrito > 0
+
+              return (
+                <div
+                  key={p.id}
+                  onClick={() => { if (!estaSeleccionado) sumarAlCarrito(p) }}
+                  className={`h-20 flex flex-col justify-between p-2 rounded-xl transition-all select-none ${
+                    estaSeleccionado 
+                      ? "border-2 border-primary bg-primary/5 shadow-inner cursor-default" 
+                      : "border border-muted bg-background shadow-sm cursor-pointer hover:bg-muted/50"
+                  }`}
                 >
-                  <SelectTrigger className="h-11">
-                    <SelectValue placeholder="Seleccione...">
-                      {nombreProductoSeleccionado}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {productosParaVender.map((p) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
-                        {p.nombre}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  {/* FILA 1: Nombre y Precio */}
+                  <div className="flex justify-between items-center w-full gap-2">
+                    <span className="font-bold text-sm leading-tight truncate flex-1">
+                      {p.nombre}
+                    </span>
+                    <span className="text-xs font-semibold text-primary shrink-0">
+                      ${p.precio}
+                    </span>
+                  </div>
+                  
+                  {/* FILA 2: Controles e Importe */}
+                  <div className="w-full h-8 flex items-center justify-between mt-1">
+                    {estaSeleccionado ? (
+                      <>
+                        {/* Controles [-] [Cant] [+] */}
+                        <div className="flex items-center bg-background rounded-lg border shadow-sm h-full flex-1 mr-2 max-w-[100px]">
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); restarDelCarrito(p.id) }}
+                            className="flex-1 h-full flex items-center justify-center text-destructive hover:bg-destructive/10 rounded-l-lg transition-colors"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          
+                          <span className="font-bold text-sm px-1">{enCarrito}</span>
+                          
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); sumarAlCarrito(p) }}
+                            disabled={stockRestanteReal <= 0}
+                            className={`flex-1 h-full flex items-center justify-center rounded-r-lg transition-colors ${
+                              stockRestanteReal <= 0 
+                                ? "text-muted-foreground opacity-50 cursor-not-allowed" 
+                                : "text-primary hover:bg-primary/10"
+                            }`}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
 
-              <div className="w-20">
-                <Input
-                  type="number"
-                  min="1"
-                  value={cantidad}
-                  onChange={(e) => setCantidad(e.target.value)}
-                  className="h-11 text-center font-medium"
-                  placeholder="Cant."
-                />
-              </div>
-
-              <Button
-                onClick={agregarAlCarrito}
-                disabled={!productoSeleccionado}
-                className="h-11 px-3 shrink-0"
-                title="Añadir al Ticket"
-              >
-                <ShoppingCart className="h-5 w-5" />
-                <Plus className="h-4 w-4 ml-1" />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+                        {/* Subtotal */}
+                        <span className="text-sm font-bold text-primary shrink-0">
+                          ${subtotalProducto}
+                        </span>
+                      </>
+                    ) : (
+                      <div className="w-full text-center text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                        Toca para añadir
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Columna Carrito (Ticket y Cobro) */}
-      <div className="space-y-4">
-        {/* Ticket Compacto */}
-        <Card className="border-muted shadow-sm h-fit">
-          <CardHeader className="py-2 px-4 bg-muted/20 border-b">
-            <CardTitle className="text-base font-semibold">Ticket</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0 max-h-75 overflow-y-auto">
-            {carrito.length === 0 ? (
-              <p className="text-center p-6 text-muted-foreground text-sm">
-                El carrito está vacío
-              </p>
-            ) : (
-              <div className="divide-y">
-                {carrito.map((item, i) => (
-                  <div
-                    key={i}
-                    className="flex justify-between py-2 px-4 items-center gap-3"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">
-                        {item.nombre}{" "}
-                        <span className="text-xs text-muted-foreground font-normal">
-                          ({item.cantidad} * ${item.precioUnitario})
-                        </span>
-                      </p>
-                    </div>
+      {/* 2. ZONA DE COBRO (Fija abajo) */}
+      <div className="shrink-0 p-4 bg-background border-t shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+        {carrito.length > 0 && (
+          <div className="flex justify-between items-center mb-2 px-1">
+            <span className="text-sm text-muted-foreground">{carrito.length} productos</span>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => setCarrito([])}
+              className="h-6 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive px-2"
+            >
+              <Trash2 className="h-3 w-3 mr-1" /> Vaciar
+            </Button>
+          </div>
+        )}
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-bold text-sm">
-                        ${item.cantidad * item.precioUnitario}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 text-destructive hover:bg-destructive/10"
-                        onClick={() => quitarDelCarrito(i)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Panel de Cobro */}
-        <Card className="border-muted shadow-sm">
-          <CardContent className="p-4 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="font-medium text-muted-foreground">
-                Total a cobrar:
-              </span>
-              <span className="text-2xl font-bold">${total}</span>
-            </div>
-
+        <Card className="border-muted shadow-sm bg-primary/5 border-primary/20 py-0 gap-0 overflow-hidden">
+          <div className="p-2">
             <div className="flex flex-row gap-2 items-center">
-              <Button
-                variant={metodoPago === "efectivo" ? "default" : "outline"}
+              <Button 
+                variant={metodoPago === "efectivo" ? "default" : "outline"} 
                 onClick={() => setMetodoPago("efectivo")}
-                className="h-12 w-12 shrink-0 text-xl font-bold"
-                title="Pago en Efectivo"
+                className="h-12 w-12 shrink-0 text-xl font-bold bg-background"
               >
                 $
               </Button>
 
-              <Button
-                variant={metodoPago === "transferencia" ? "default" : "outline"}
+              <Button 
+                variant={metodoPago === "transferencia" ? "default" : "outline"} 
                 onClick={() => setMetodoPago("transferencia")}
-                className="h-12 w-12 shrink-0"
-                title="Pago por Transferencia"
+                className="h-12 w-12 shrink-0 bg-background"
               >
                 <CreditCard className="h-5 w-5" />
               </Button>
-
-              <Button
-                className={`h-12 flex-1 font-semibold text-base ${exito ? "bg-green-600 hover:bg-green-700" : "bg-primary"}`}
-                onClick={cobrar}
+              
+              <Button 
+                className={`h-12 flex-1 font-semibold text-base sm:text-lg transition-all ${
+                  exito ? "bg-green-600 hover:bg-green-700" : "bg-primary"
+                }`} 
+                onClick={cobrar} 
                 disabled={carrito.length === 0 || procesando}
               >
                 {exito ? (
-                  <>
-                    <CheckCircle2 className="h-5 w-5 mr-2" /> ¡Listo!
-                  </>
+                  <><CheckCircle2 className="h-5 w-5 mr-2"/> ¡Listo!</>
                 ) : (
-                  <>
-                    <CheckCircle2 className="h-5 w-5 mr-2" /> Cobrar
-                  </>
+                  <><CheckCircle2 className="h-5 w-5 mr-2"/> Cobrar ${total}</>
                 )}
               </Button>
             </div>
-          </CardContent>
+          </div>
         </Card>
       </div>
     </div>
-  );
+  )
 }

@@ -10,9 +10,9 @@ const navigation = [
 
 export default function AppLayout() {
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="h-dvh bg-background flex flex-col md:block overflow-hidden">
       {/* Sidebar escritorio */}
-      <aside className="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:w-64 border-r bg-card pt-(--safe-top) pb-(--safe-bottom) pl-(--safe-left)">
+      <aside className="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:w-64 border-r bg-card pt-(--safe-top) pb-(--safe-bottom) pl-(--safe-left) z-50">
         <div className="p-6 border-b">
           <h2 className="text-xl font-bold">Mis ventas</h2>
         </div>
@@ -38,6 +38,13 @@ export default function AppLayout() {
         </nav>
       </aside>
 
+      {/* Contenido principal (Maneja su propio scroll) */}
+      <main className="flex-1 md:pl-64 flex flex-col h-full overflow-hidden relative">
+        <div className="flex-1 w-full overflow-y-auto">
+          <Outlet />
+        </div>
+      </main>
+
       {/* Barra inferior móvil */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t bg-card pb-(--safe-bottom)">
         <div className="flex justify-around">
@@ -59,11 +66,6 @@ export default function AppLayout() {
           ))}
         </div>
       </nav>
-
-      {/* Contenido principal */}
-      <main className="md:pl-64 pb-[calc(5rem+var(--safe-bottom))] md:pb-0">
-        <Outlet />
-      </main>
     </div>
   )
 }
