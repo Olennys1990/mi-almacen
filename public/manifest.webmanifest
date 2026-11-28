@@ -1,14 +1,11 @@
 {
-  "name": "Mis Ventas",
-  "short_name": "Mis Ventas",
-  "description": "Gestión de ventas para cafetería",
-  "start_url": "/mi-almacen/", 
+  "name": "Mis ventas",
+  "short_name": "Mis ventas",
+  "start_url": "/mi-almacen/",
   "scope": "/mi-almacen/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
-  "lang": "es",
-  "dir": "ltr",
   "icons": [
     {
       "src": "/mi-almacen/favicon.svg",
