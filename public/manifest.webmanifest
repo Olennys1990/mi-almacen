@@ -1,34 +1,22 @@
 {
-  "name": "Mis ventas",
-  "short_name": "Mis ventas",
+  "name": "Ventas",
+  "short_name": "Ventas",
   "start_url": "/mi-almacen/",
-  "scope": "/mi-almacen/",
+  "scope": "/tu-repo/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "theme_color": "#4F46E5",
   "icons": [
     {
-      "src": "/mi-almacen/favicon.svg",
+      "src": "/mi-almacen/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/mi-almacen/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/mi-almacen/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/mi-almacen/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/mi-almacen/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "maskable"
     }
   ]
