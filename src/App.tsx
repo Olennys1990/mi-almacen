@@ -16,7 +16,7 @@ function CargandoPantalla() {
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Suspense fallback={<CargandoPantalla />}>
         <Routes>
           <Route element={<AppLayout />}>
