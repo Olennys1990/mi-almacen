@@ -1,0 +1,33 @@
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import AppLayout from "@/components/layouts/AppLayout";
+
+const Entrada = lazy(() => import("@/pages/Entrada"));
+const Ventas = lazy(() => import("@/pages/Ventas"));
+const Estado = lazy(() => import("@/pages/Estado"));
+
+function CargandoPantalla() {
+  return (
+    <div className="flex items-center justify-center h-64">
+      <p className="text-muted-foreground">Cargando...</p>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<CargandoPantalla />}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<Entrada />} />
+            <Route path="ventas" element={<Ventas />} />
+            <Route path="estado" element={<Estado />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}
+
+export default App;

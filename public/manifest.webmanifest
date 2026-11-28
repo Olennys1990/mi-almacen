@@ -1,0 +1,38 @@
+{
+  "name": "Mis Ventas",
+  "short_name": "Mis Ventas",
+  "description": "Gestión de ventas para cafetería",
+  "start_url": "/mi-almacen/", 
+  "scope": "/mi-almacen/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "lang": "es",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "/mi-almacen/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/mi-almacen/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mi-almacen/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mi-almacen/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
