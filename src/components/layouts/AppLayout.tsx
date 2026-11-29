@@ -1,10 +1,11 @@
 import { NavLink, Outlet } from "react-router-dom"
-import { ClipboardList, ShoppingCart, BarChart3 } from "lucide-react"
+import { ClipboardList, ShoppingCart, BarChart3, Receipt } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const navigation = [
   { name: "Entrada", to: "/", icon: ClipboardList },
-  { name: "Ventas", to: "/ventas", icon: ShoppingCart },
+  { name: "Vender", to: "/ventas", icon: ShoppingCart },
+  { name: "Historial", to: "/historial", icon: Receipt },
   { name: "Estado", to: "/estado", icon: BarChart3 },
 ]
 

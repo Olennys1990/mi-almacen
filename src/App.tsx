@@ -4,6 +4,7 @@ import AppLayout from "@/components/layouts/AppLayout";
 
 const Entrada = lazy(() => import("@/pages/Entrada"));
 const Ventas = lazy(() => import("@/pages/Ventas"));
+const Historial = lazy(() => import("@/pages/Historial"));
 const Estado = lazy(() => import("@/pages/Estado"));
 
 function CargandoPantalla() {
@@ -22,6 +23,7 @@ function App() {
           <Route element={<AppLayout />}>
             <Route index element={<Entrada />} />
             <Route path="ventas" element={<Ventas />} />
+            <Route path="historial" element={<Historial />} />
             <Route path="estado" element={<Estado />} />
           </Route>
         </Routes>

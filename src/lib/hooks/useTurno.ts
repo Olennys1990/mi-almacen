@@ -81,3 +81,39 @@ export async function limpiarTurno() {
     },
   );
 }
+// Añade esta función al final de useTurno.ts
+export async function modificarVenta(
+  ventaId: number,
+  metodoPago: "efectivo" | "transferencia",
+  nuevosDetalles: { entradaId: number; nombre: string; cantidad: number; precioUnitario: number }[]
+) {
+  if (nuevosDetalles.length === 0) {
+    // Si se quedó sin productos, anulamos la venta completa
+    await db.transaction("rw", db.ventas, db.venta_detalles, async () => {
+      await db.venta_detalles.where("ventaId").equals(ventaId).delete()
+      await db.ventas.delete(ventaId)
+    })
+    return
+  }
+
+  const nuevoTotal = nuevosDetalles.reduce((acc, item) => acc + (item.cantidad * item.precioUnitario), 0)
+
+  await db.transaction("rw", db.ventas, db.venta_detalles, async () => {
+    // 1. Actualizamos el total de la cabecera
+    await db.ventas.update(ventaId, { total: nuevoTotal, metodoPago })
+
+    // 2. Borramos los detalles viejos e insertamos los nuevos
+    await db.venta_detalles.where("ventaId").equals(ventaId).delete()
+    
+    const detallesActualizados = nuevosDetalles.map(d => ({
+      ventaId,
+      entradaId: d.entradaId,
+      nombre: d.nombre,
+      cantidad: d.cantidad,
+      precioUnitario: d.precioUnitario,
+      subtotal: d.cantidad * d.precioUnitario
+    }))
+    
+    await db.venta_detalles.bulkAdd(detallesActualizados)
+  })
+}

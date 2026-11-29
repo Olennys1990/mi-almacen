@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, Trash2, RefreshCcw, Save, CheckCircle2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,9 @@ export default function EntradaPage() {
   const [resetAbierto, setResetAbierto] = useState(false);
   const [filaAEliminar, setFilaAEliminar] = useState<string | null>(null);
 
+const [ultimaFila, setUltimaFila] = useState<string | null>(null)
+const inputRefs = useRef<Record<string, HTMLInputElement | null>>({})
+
   const inicializado = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -45,9 +49,18 @@ export default function EntradaPage() {
     }
   }, [entradasDB]);
 
+    useEffect(() => {
+    if (ultimaFila && inputRefs.current[ultimaFila]) {
+      inputRefs.current[ultimaFila]?.focus()
+      setUltimaFila(null) // Limpiamos para que no vuelva a hacer foco
+    }
+  }, [ultimaFila, filas])
+
   function agregarFila() {
-    setFilas((prev) => [...prev, { idLocal: crypto.randomUUID(), nombre: "", precio: "", cantidad: "" }]);
-    setHayCambios(true);
+    const nuevoId = crypto.randomUUID()
+    setFilas((prev) => [...prev, { idLocal: nuevoId, nombre: "", precio: "", cantidad: "" }])
+    setUltimaFila(nuevoId) 
+    setHayCambios(true)
   }
 
   function actualizarFila(idLocal: string, campo: keyof FilaEditable, valor: string) {
@@ -120,46 +133,65 @@ export default function EntradaPage() {
         </div>
       </div>
 
+      {/* Tabla Editable */}
       <Card>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 border-b">
-                <tr>
-                  <th className="text-left p-3 font-medium">Producto</th>
-                  <th className="text-left p-3 font-medium w-24">Precio</th>
-                  <th className="text-left p-3 font-medium w-24">Cantidad</th>
-                  <th className="w-12"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filas.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="p-8 text-center text-muted-foreground">No hay productos. Usa la barra inferior para añadir el primero.</td>
-                  </tr>
-                ) : (
-                  filas.map((fila) => (
-                    <tr key={fila.idLocal} className="hover:bg-muted/10">
-                      <td className="p-2">
-                        <Input value={fila.nombre} onChange={(e) => actualizarFila(fila.idLocal, "nombre", e.target.value)} placeholder="Ej: Café" className="border-0 bg-transparent shadow-none focus-visible:ring-1" />
-                      </td>
-                      <td className="p-2">
-                        <Input type="number" value={fila.precio} onChange={(e) => actualizarFila(fila.idLocal, "precio", e.target.value)} placeholder="0" className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-right" />
-                      </td>
-                      <td className="p-2">
-                        <Input type="number" value={fila.cantidad} onChange={(e) => actualizarFila(fila.idLocal, "cantidad", e.target.value)} placeholder="0" className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-right font-medium" />
-                      </td>
-                      <td className="p-2 text-center">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setFilaAEliminar(fila.idLocal)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-full min-w-[150px] font-bold">Producto</TableHead>
+                <TableHead className="text-center font-bold w-[80px]">Precio</TableHead>
+                <TableHead className="text-center font-bold w-[70px]">Cant.</TableHead>
+                <TableHead className="w-[50px]"></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filas.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="p-8 text-center text-muted-foreground">
+                    No hay productos. Usa la barra inferior para añadir el primero.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filas.map((fila) => (
+                  <TableRow key={fila.idLocal} className="hover:bg-muted/10">
+                    <TableCell className="p-1">
+                      <Input
+                       ref={(el) => { inputRefs.current[fila.idLocal] = el }}
+                        value={fila.nombre}
+                        onChange={(e) => actualizarFila(fila.idLocal, "nombre", e.target.value)}
+                        placeholder="Ej: Café"
+                        className="border-0 bg-transparent shadow-none focus-visible:ring-1 px-1 w-full text-sm"
+                      />
+                    </TableCell>
+                    <TableCell className="p-1">
+                      <Input
+                        type="number"
+                        value={fila.precio}
+                        onChange={(e) => actualizarFila(fila.idLocal, "precio", e.target.value)}
+                        placeholder="0"
+                        className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-center px-1 w-full text-sm"
+                      />
+                    </TableCell>
+                    <TableCell className="p-1">
+                      <Input
+                        type="number"
+                        value={fila.cantidad}
+                        onChange={(e) => actualizarFila(fila.idLocal, "cantidad", e.target.value)}
+                        placeholder="0"
+                        className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-center px-1 w-full font-medium text-sm"
+                      />
+                    </TableCell>
+                    <TableCell className="p-1 text-center">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setFilaAEliminar(fila.idLocal)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 

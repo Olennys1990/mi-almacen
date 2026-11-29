@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { Plus, Minus, CheckCircle2, CreditCard, AlertCircle, Trash2 } from "lucide-react"
+import {  CheckCircle2, CreditCard, AlertCircle, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useEntradas, useVentas, guardarVenta, type ItemCarrito } from "@/lib/hooks/useTurno"
@@ -81,7 +81,22 @@ export default function Ventas() {
       setProcesando(false)
     }
   }
+  function manejarClickProducto(e: React.MouseEvent<HTMLDivElement>, p: typeof productosParaVender[0], enCarrito: number) {
+    if (enCarrito === 0) {
+      sumarAlCarrito(p);
+      return;
+    }
 
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const esMitadIzquierda = clickX < rect.width / 2;
+
+    if (esMitadIzquierda) {
+      restarDelCarrito(p.id);
+    } else {
+      sumarAlCarrito(p);
+    }
+  }
   if (entradas?.length === 0) {
     return (
       <div className="h-full flex flex-col items-center justify-center p-6 text-center pb-[calc(4rem+var(--safe-bottom))] md:pb-0">
@@ -109,21 +124,20 @@ export default function Ventas() {
             {productosParaVender.map(p => {
               const enCarrito = carrito.find(c => c.entradaId === p.id)?.cantidad || 0
               const stockRestanteReal = p.stock - enCarrito
-              const subtotalProducto = enCarrito * p.precio
               const estaSeleccionado = enCarrito > 0
 
               return (
                 <div
                   key={p.id}
-                  onClick={() => { if (!estaSeleccionado) sumarAlCarrito(p) }}
-                  className={`h-20 flex flex-col justify-between p-2 rounded-xl transition-all select-none ${
+                  onClick={(e) => manejarClickProducto(e, p, enCarrito)}
+                  className={`h-20 flex flex-col justify-between p-2 rounded-xl transition-all select-none relative ${
                     estaSeleccionado 
-                      ? "border-2 border-primary bg-primary/5 shadow-inner cursor-default" 
+                      ? "border-2 border-primary bg-primary/5 shadow-inner cursor-pointer" 
                       : "border border-muted bg-background shadow-sm cursor-pointer hover:bg-muted/50"
                   }`}
                 >
                   {/* FILA 1: Nombre y Precio */}
-                  <div className="flex justify-between items-center w-full gap-2">
+                  <div className="flex justify-between items-center w-full gap-2 z-10 pointer-events-none">
                     <span className="font-bold text-sm leading-tight truncate flex-1">
                       {p.nombre}
                     </span>
@@ -132,43 +146,24 @@ export default function Ventas() {
                     </span>
                   </div>
                   
-                  {/* FILA 2: Controles e Importe */}
-                  <div className="w-full h-8 flex items-center justify-between mt-1">
-                    {estaSeleccionado ? (
-                      <>
-                        {/* Controles [-] [Cant] [+] */}
-                        <div className="flex items-center bg-background rounded-lg border shadow-sm h-full flex-1 mr-2 max-w-[100px]">
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); restarDelCarrito(p.id) }}
-                            className="flex-1 h-full flex items-center justify-center text-destructive hover:bg-destructive/10 rounded-l-lg transition-colors"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          
-                          <span className="font-bold text-sm px-1">{enCarrito}</span>
-                          
-                          <button 
-                            onClick={(e) => { e.stopPropagation(); sumarAlCarrito(p) }}
-                            disabled={stockRestanteReal <= 0}
-                            className={`flex-1 h-full flex items-center justify-center rounded-r-lg transition-colors ${
-                              stockRestanteReal <= 0 
-                                ? "text-muted-foreground opacity-50 cursor-not-allowed" 
-                                : "text-primary hover:bg-primary/10"
-                            }`}
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
+                  {/* FILA 2: Disponibles (Izquierda) y Cantidad en Carrito (Derecha) */}
+                  <div className="w-full flex items-end justify-between mt-1 z-10 pointer-events-none">
+                    <span className={`text-[10px] font-medium pb-1 ${
+                      stockRestanteReal <= 2 ? "text-red-600" : "text-muted-foreground"
+                    }`}>
+                      Quedan {stockRestanteReal}
+                    </span>
 
-                        {/* Subtotal */}
-                        <span className="text-sm font-bold text-primary shrink-0">
-                          ${subtotalProducto}
+                    {estaSeleccionado ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl font-black text-primary leading-none">
+                          {enCarrito}
                         </span>
-                      </>
-                    ) : (
-                      <div className="w-full text-center text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
-                        Toca para añadir
                       </div>
+                    ) : (
+                      <span className="text-[10px] font-medium text-muted-foreground/70 uppercase tracking-wider pb-1">
+                        Toca para añadir
+                      </span>
                     )}
                   </div>
                 </div>
@@ -197,18 +192,26 @@ export default function Ventas() {
         <Card className="border-muted shadow-sm bg-primary/5 border-primary/20 py-0 gap-0 overflow-hidden">
           <div className="p-2">
             <div className="flex flex-row gap-2 items-center">
-              <Button 
-                variant={metodoPago === "efectivo" ? "default" : "outline"} 
+                            <Button 
+                variant="outline"
                 onClick={() => setMetodoPago("efectivo")}
-                className="h-12 w-12 shrink-0 text-xl font-bold bg-background"
+                className={`h-12 w-12 shrink-0 text-xl font-bold transition-all ${
+                  metodoPago === "efectivo" 
+                    ? "bg-black text-white border-black hover:bg-black/90 hover:text-white" 
+                    : "bg-background text-foreground"
+                }`}
               >
                 $
               </Button>
 
               <Button 
-                variant={metodoPago === "transferencia" ? "default" : "outline"} 
+                variant="outline"
                 onClick={() => setMetodoPago("transferencia")}
-                className="h-12 w-12 shrink-0 bg-background"
+                className={`h-12 w-12 shrink-0 transition-all ${
+                  metodoPago === "transferencia" 
+                    ? "bg-black text-white border-black hover:bg-black/90 hover:text-white" 
+                    : "bg-background text-foreground"
+                }`}
               >
                 <CreditCard className="h-5 w-5" />
               </Button>

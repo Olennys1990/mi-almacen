@@ -97,10 +97,10 @@ export default function Estado() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Producto</TableHead>
-                <TableHead className="text-center">Cant. I.</TableHead>
-                <TableHead className="text-center text-amber-600">Cant. V.</TableHead>
-                <TableHead className="text-center text-primary font-bold">Cant. F.</TableHead>
+                <TableHead className="text-left font-bold">Producto</TableHead>
+                <TableHead className="text-center  font-bold">Cant. I.</TableHead>
+                <TableHead className="text-center  font-bold">Cant. V.</TableHead>
+                <TableHead className="text-center  font-bold">Cant. F.</TableHead>
                 <TableHead className="text-right font-bold">Importe</TableHead>
               </TableRow>
             </TableHeader>
@@ -109,9 +109,9 @@ export default function Estado() {
                 <TableRow key={t.id}>
                   <TableCell className="font-medium">{t.nombre}</TableCell>
                   <TableCell className="text-center">{t.cantidad}</TableCell>
-                  <TableCell className="text-center font-medium text-amber-600">{t.vendido}</TableCell>
-                  <TableCell className={`text-center font-bold text-lg ${t.disponible === 0 ? "text-destructive" : "text-primary"}`}>{t.disponible}</TableCell>
-                  <TableCell className="text-right font-bold">${t.importeTotal}</TableCell>
+                  <TableCell className="text-center ">{t.vendido}</TableCell>
+                  <TableCell className={`text-center ${t.disponible === 0 ? "text-destructive" : "text-primary"}`}>{t.disponible}</TableCell>
+                  <TableCell className="text-right ">${t.importeTotal}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
