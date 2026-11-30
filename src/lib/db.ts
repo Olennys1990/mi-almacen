@@ -1,8 +1,10 @@
 import { Dexie, type EntityTable } from "dexie";
+import type { Categoria } from "@/lib/categorias";
 
 export interface Entrada {
   id: number;
   nombre: string;
+  categoria: Categoria | "";
   precio: number;
   cantidad: number;
 }
@@ -17,7 +19,7 @@ export interface VentaDetalle {
   id: number;
   ventaId: number;
   entradaId: number;
-  nombre: string; // Se guarda aquí para conservar el nombre histórico del producto
+  nombre: string;
   cantidad: number;
   precioUnitario: number;
   subtotal: number;
@@ -29,8 +31,8 @@ const db = new Dexie("MiAlmacenDB") as Dexie & {
   venta_detalles: EntityTable<VentaDetalle, "id">;
 };
 
-db.version(8).stores({
-  entradas: "++id, nombre",
+db.version(9).stores({
+  entradas: "++id, nombre, categoria",
   ventas: "++id, metodoPago",
   venta_detalles: "++id, ventaId, entradaId",
 });

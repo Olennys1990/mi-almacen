@@ -10,17 +10,20 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useEntradas, limpiarTurno, guardarEntradas } from "@/lib/hooks/useTurno";
 import { importarTurno } from "@/lib/backup";
+import { CATEGORIAS, type Categoria } from "@/lib/categorias";
 
 interface FilaEditable {
   idLocal: string;
+  dbId?: number;
   nombre: string;
+  categoria: Categoria | "";
   precio: string;
   cantidad: string;
 }
 
 export default function EntradaPage() {
   const entradasDB = useEntradas();
-  
+
   const [filas, setFilas] = useState<FilaEditable[]>([]);
   const [hayCambios, setHayCambios] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -29,18 +32,19 @@ export default function EntradaPage() {
   const [resetAbierto, setResetAbierto] = useState(false);
   const [filaAEliminar, setFilaAEliminar] = useState<string | null>(null);
 
-const [ultimaFila, setUltimaFila] = useState<string | null>(null)
-const inputRefs = useRef<Record<string, HTMLInputElement | null>>({})
-
   const inicializado = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [ultimaFila, setUltimaFila] = useState<string | null>(null);
 
   useEffect(() => {
     if (entradasDB && !inicializado.current) {
       setFilas(
         entradasDB.map((e) => ({
           idLocal: crypto.randomUUID(),
+          dbId: e.id,
           nombre: e.nombre,
+          categoria: e.categoria ?? "",
           precio: String(e.precio),
           cantidad: String(e.cantidad),
         }))
@@ -49,18 +53,25 @@ const inputRefs = useRef<Record<string, HTMLInputElement | null>>({})
     }
   }, [entradasDB]);
 
-    useEffect(() => {
+  useEffect(() => {
     if (ultimaFila && inputRefs.current[ultimaFila]) {
       inputRefs.current[ultimaFila]?.focus()
-      setUltimaFila(null) // Limpiamos para que no vuelva a hacer foco
+      setUltimaFila(null)
     }
-  }, [ultimaFila, filas])
+  }, [ultimaFila, filas]);
 
   function agregarFila() {
     const nuevoId = crypto.randomUUID()
-    setFilas((prev) => [...prev, { idLocal: nuevoId, nombre: "", precio: "", cantidad: "" }])
-    setUltimaFila(nuevoId) 
-    setHayCambios(true)
+    setFilas((prev) => [...prev, {
+      idLocal: nuevoId,
+      dbId: undefined,
+      nombre: "",
+      categoria: "",
+      precio: "",
+      cantidad: ""
+    }]);
+    setUltimaFila(nuevoId)
+    setHayCambios(true);
   }
 
   function actualizarFila(idLocal: string, campo: keyof FilaEditable, valor: string) {
@@ -74,18 +85,22 @@ const inputRefs = useRef<Record<string, HTMLInputElement | null>>({})
   }
 
   async function guardarTodo() {
-    const filasValidas = filas.filter((f) => f.nombre.trim() !== "" && f.cantidad.trim() !== "");
+    const filasValidas = filas.filter((f) => f.nombre.trim() !== "");
+
     if (filasValidas.length === 0) {
-      alert("Debes añadir al menos un producto con nombre y cantidad.");
+      alert("Debes añadir al menos un producto con nombre.");
       return;
     }
 
     setGuardando(true);
+
     await guardarEntradas(
       filasValidas.map((f) => ({
+        ...(f.dbId ? { id: f.dbId } : {}),
         nombre: f.nombre.trim(),
-        precio: Number(f.precio) || 0,
-        cantidad: Number(f.cantidad) || 0,
+        categoria: f.categoria,
+        precio: f.precio.trim() === "" ? 0 : Number(f.precio),
+        cantidad: f.cantidad.trim() === "" ? 0 : Number(f.cantidad),
       }))
     );
 
@@ -133,22 +148,22 @@ const inputRefs = useRef<Record<string, HTMLInputElement | null>>({})
         </div>
       </div>
 
-      {/* Tabla Editable */}
       <Card>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-full min-w-[150px] font-bold">Producto</TableHead>
-                <TableHead className="text-center font-bold w-[80px]">Precio</TableHead>
-                <TableHead className="text-center font-bold w-[70px]">Cant.</TableHead>
-                <TableHead className="w-[50px]"></TableHead>
+                <TableHead className="w-full min-w-[120px] font-bold">Producto</TableHead>
+                <TableHead className="text-center font-bold w-[110px]">Cat.</TableHead>
+                <TableHead className="text-center font-bold w-[70px]">Precio</TableHead>
+                <TableHead className="text-center font-bold w-[60px]">Cant.</TableHead>
+                <TableHead className="w-[44px]"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filas.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="p-8 text-center text-muted-foreground">
+                  <TableCell colSpan={5} className="p-8 text-center text-muted-foreground">
                     No hay productos. Usa la barra inferior para añadir el primero.
                   </TableCell>
                 </TableRow>
@@ -157,12 +172,24 @@ const inputRefs = useRef<Record<string, HTMLInputElement | null>>({})
                   <TableRow key={fila.idLocal} className="hover:bg-muted/10">
                     <TableCell className="p-1">
                       <Input
-                       ref={(el) => { inputRefs.current[fila.idLocal] = el }}
+                        ref={(el) => { inputRefs.current[fila.idLocal] = el }}
                         value={fila.nombre}
                         onChange={(e) => actualizarFila(fila.idLocal, "nombre", e.target.value)}
                         placeholder="Ej: Café"
                         className="border-0 bg-transparent shadow-none focus-visible:ring-1 px-1 w-full text-sm"
                       />
+                    </TableCell>
+                    <TableCell className="p-1">
+                      <select
+                        value={fila.categoria}
+                        onChange={(e) => actualizarFila(fila.idLocal, "categoria", e.target.value)}
+                        className="w-full h-8 text-xs px-0.5 text-center rounded border-0 bg-transparent focus-visible:ring-1 focus-visible:ring-ring outline-none cursor-pointer"
+                      >
+                        <option value="">—</option>
+                        {CATEGORIAS.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
                     </TableCell>
                     <TableCell className="p-1">
                       <Input
