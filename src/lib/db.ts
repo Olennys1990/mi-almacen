@@ -13,6 +13,8 @@ export interface Venta {
   id: number;
   metodoPago: "efectivo" | "transferencia";
   total: number;
+  fecha: number;                                   
+  cuenta?: "personal" | "empresarial";            
 }
 
 export interface VentaDetalle {
@@ -31,9 +33,9 @@ const db = new Dexie("MiAlmacenDB") as Dexie & {
   venta_detalles: EntityTable<VentaDetalle, "id">;
 };
 
-db.version(9).stores({
+db.version(10).stores({
   entradas: "++id, nombre, categoria",
-  ventas: "++id, metodoPago",
+  ventas: "++id, metodoPago, fecha",
   venta_detalles: "++id, ventaId, entradaId",
 });
 

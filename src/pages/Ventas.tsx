@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react"
-import { CheckCircle2, CreditCard, AlertCircle, Trash2 } from "lucide-react"
+import { CheckCircle2, CreditCard, AlertCircle, Trash2, X, ImageOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useEntradas, useVentas, guardarVenta, type ItemCarrito } from "@/lib/hooks/useTurno"
+import qrPersonalImg from "@/assets/qr-personal.png"
+import qrEmpresarialImg from "@/assets/qr-empresarial.png"
 
 const DENOMINACIONES = [1000, 500, 200, 100, 50, 20, 10] as const
 type Billetes = Record<number, number>
+type Cuenta = "personal" | "empresarial"
 
 export default function Ventas() {
   const entradas = useEntradas()
@@ -16,6 +19,9 @@ export default function Ventas() {
   const [procesando, setProcesando] = useState(false)
   const [exito, setExito] = useState(false)
   const [billetes, setBilletes] = useState<Billetes>({})
+  const [cuenta, setCuenta] = useState<Cuenta | null>(null)
+  const [qrVisible, setQrVisible] = useState(false)
+  const [qrFallo, setQrFallo] = useState(false)
 
   const inventarioDisponible = useMemo(() => {
     if (!entradas) return {}
@@ -42,6 +48,9 @@ export default function Ventas() {
   const totalRecibido = DENOMINACIONES.reduce((acc, d) => acc + (billetes[d] || 0) * d, 0)
   const cambio = Math.round((totalRecibido - total) * 100) / 100
   const hayBilletes = totalRecibido > 0
+  const faltaCuenta = metodoPago === "transferencia" && !cuenta
+
+  const qrSrc = cuenta === "personal" ? qrPersonalImg : qrEmpresarialImg
 
   function sumarAlCarrito(prod: typeof productosParaVender[0]) {
     const enCarrito = carrito.find(c => c.entradaId === prod.id)?.cantidad || 0
@@ -74,18 +83,35 @@ export default function Ventas() {
     setBilletes({})
   }
 
+  function seleccionarCuenta(c: Cuenta) {
+    if (cuenta === c) {
+      setQrVisible(v => !v)
+    } else {
+      setCuenta(c)
+      setQrFallo(false)
+      setQrVisible(true)
+    }
+  }
+
   function vaciarCarrito() {
     setCarrito([])
     setBilletes({})
+    setCuenta(null)
+    setQrVisible(false)
+    setQrFallo(false)
   }
 
   async function cobrar() {
     if (carrito.length === 0 || procesando) return
+    if (metodoPago === "transferencia" && !cuenta) return
     setProcesando(true)
     try {
-      await guardarVenta(metodoPago, carrito)
+      await guardarVenta(metodoPago, carrito, cuenta || undefined)
       setCarrito([])
       setBilletes({})
+      setCuenta(null)
+      setQrVisible(false)
+      setQrFallo(false)
       setExito(true)
       setTimeout(() => setExito(false), 2000)
     } catch (error) {
@@ -187,67 +213,95 @@ export default function Ventas() {
 
         <Card className="border-muted shadow-sm bg-primary/5 border-primary/20 py-0 gap-0 overflow-hidden">
           <div className="p-2">
-            {metodoPago === "efectivo" && carrito.length > 0 && (
-              <div className="mb-1.5">
-                {/* Cabecera billetes — solo label, sin botón */}
-                <div className="flex items-center justify-between mb-0.5 px-0.5">
-                  <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wide">
-                    Billetes
-                  </span>
-                </div>
+            {carrito.length > 0 && (
+              <div className="h-[72px] mb-2">
+                {metodoPago === "efectivo" && (
+                  <div className="h-full flex flex-col">
+                    <div className="grid grid-cols-7 gap-0.5 flex-1 min-h-0">
+                      {DENOMINACIONES.map(d => {
+                        const cant = billetes[d] || 0
+                        const activo = cant > 0
+                        return (
+                          <div
+                            key={d}
+                            onClick={() => sumarBillete(d)}
+                            className={`flex flex-col items-center justify-center rounded-md select-none cursor-pointer active:scale-95 transition-all ${
+                              activo
+                                ? "border border-green-600 bg-green-50"
+                                : "border border-muted bg-background hover:bg-muted/30"
+                            }`}
+                          >
+                            <span className={`text-[8px] font-semibold leading-none tabular-nums ${activo ? "text-green-700" : "text-muted-foreground"}`}>
+                              {d}
+                            </span>
+                            <span className={`text-base font-black leading-none my-0.5 tabular-nums ${activo ? "text-green-700" : "text-muted-foreground/40"}`}>
+                              {cant}
+                            </span>
+                            <span className={`text-[7px] leading-none font-medium tabular-nums ${activo ? "text-green-700/80" : "text-transparent"}`}>
+                              {cant * d}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <div className="grid grid-cols-3 items-center mt-1 text-[11px]">
+                      <div className="text-left">
+                        {hayBilletes && (
+                          <button
+                            onClick={limpiarBilletes}
+                            className="text-[10px] text-destructive font-semibold underline underline-offset-2 hover:text-destructive/80 transition-colors"
+                          >
+                            Limpiar
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-center text-muted-foreground">
+                        Pagó: <span className="font-bold text-foreground tabular-nums">${totalRecibido}</span>
+                      </div>
+                      <div className="text-right">
+                        {!hayBilletes ? (
+                          <span className="text-muted-foreground">Cambio: —</span>
+                        ) : cambio >= 0 ? (
+                          <span className="text-green-700 font-bold tabular-nums">Cambio: ${cambio}</span>
+                        ) : (
+                          <span className="text-destructive font-bold tabular-nums">Falta: ${Math.abs(cambio)}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
-                {/* 7 botones en UNA sola fila, ultra compactos */}
-                <div className="grid grid-cols-7 gap-0.5">
-                  {DENOMINACIONES.map(d => {
-                    const cant = billetes[d] || 0
-                    const activo = cant > 0
-                    return (
-                      <div
-                        key={d}
-                        onClick={() => sumarBillete(d)}
-                        className={`h-11 flex flex-col items-center justify-center rounded-md select-none cursor-pointer active:scale-95 transition-all ${
-                          activo
-                            ? "border border-green-600 bg-green-50"
+                {metodoPago === "transferencia" && (
+                  <div className="h-full flex flex-col">
+                    <span className="text-[9px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">
+                      Cuenta destino
+                    </span>
+                    <div className="grid grid-cols-2 gap-1 flex-1 min-h-0">
+                      <button
+                        type="button"
+                        onClick={() => seleccionarCuenta("personal")}
+                        className={`text-sm font-semibold rounded-md transition-all active:scale-95 ${
+                          cuenta === "personal"
+                            ? "bg-black text-white border-2 border-black"
                             : "border border-muted bg-background hover:bg-muted/30"
                         }`}
                       >
-                        <span className={`text-[8px] font-semibold leading-none tabular-nums ${activo ? "text-green-700" : "text-muted-foreground"}`}>
-                          {d}
-                        </span>
-                        <span className={`text-base font-black leading-none my-0.5 tabular-nums ${activo ? "text-green-700" : "text-muted-foreground/40"}`}>
-                          {cant}
-                        </span>
-                        <span className={`text-[7px] leading-none font-medium tabular-nums ${activo ? "text-green-700/80" : "text-transparent"}`}>
-                          {cant * d}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                {/* Totales en UNA sola línea + Limpiar a la derecha (gris, discreto) */}
-                <div className="flex justify-between items-center mt-1 px-0.5 text-[11px]">
-                  <span className="text-muted-foreground">
-                    Pagó: <span className="font-bold text-foreground tabular-nums">${totalRecibido}</span>
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {hayBilletes && (
-                      <button
-                        onClick={limpiarBilletes}
-                        className="text-[10px] text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
-                      >
-                        Limpiar
+                        Personal
                       </button>
-                    )}
-                    {!hayBilletes ? (
-                      <span className="text-muted-foreground">Cambio: —</span>
-                    ) : cambio >= 0 ? (
-                      <span className="text-green-700 font-bold tabular-nums">Cambio: ${cambio}</span>
-                    ) : (
-                      <span className="text-destructive font-bold tabular-nums">Falta: ${Math.abs(cambio)}</span>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => seleccionarCuenta("empresarial")}
+                        className={`text-sm font-semibold rounded-md transition-all active:scale-95 ${
+                          cuenta === "empresarial"
+                            ? "bg-black text-white border-2 border-black"
+                            : "border border-muted bg-background hover:bg-muted/30"
+                        }`}
+                      >
+                        Empresarial
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
 
@@ -281,7 +335,7 @@ export default function Ventas() {
                   exito ? "bg-green-600 hover:bg-green-700" : "bg-primary"
                 }`}
                 onClick={cobrar}
-                disabled={carrito.length === 0 || procesando}
+                disabled={carrito.length === 0 || procesando || faltaCuenta}
               >
                 {exito ? (
                   <><CheckCircle2 className="h-5 w-5 mr-2"/> ¡Listo!</>
@@ -293,6 +347,53 @@ export default function Ventas() {
           </div>
         </Card>
       </div>
+
+      {qrVisible && cuenta && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setQrVisible(false)}
+        >
+          <div
+            className="relative bg-white rounded-xl p-3 max-w-sm w-full shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setQrVisible(false)}
+              className="absolute -top-3 -right-3 bg-white rounded-full p-2 shadow-lg border z-10"
+              aria-label="Cerrar QR"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            {qrFallo ? (
+              <div className="aspect-square flex flex-col items-center justify-center bg-red-50 border-2 border-dashed border-red-300 rounded p-4 text-center">
+                <ImageOff className="h-10 w-10 text-red-500 mb-2" />
+                <p className="text-sm font-bold text-red-700 mb-1">No se pudo cargar el QR</p>
+                <p className="text-[10px] text-red-600 break-all mb-2">
+                  {qrSrc}
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  Verifica que el archivo existe en <code className="bg-white px-1 rounded">public/</code> con ese nombre exacto (minúsculas y guion).
+                </p>
+              </div>
+            ) : (
+              <img
+                src={qrSrc}
+                alt={`QR ${cuenta}`}
+                className="w-full h-auto rounded"
+                onError={() => setQrFallo(true)}
+                onLoad={() => setQrFallo(false)}
+              />
+            )}
+
+            <p className="text-center text-sm mt-2 font-semibold">
+              {cuenta === "personal" ? "Cuenta Personal" : "Cuenta Empresarial"}
+            </p>
+            <p className="text-center text-xs text-muted-foreground">Escanea para pagar</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

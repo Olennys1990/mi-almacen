@@ -19,21 +19,15 @@ export async function guardarEntradas(
   entradas: (Omit<Entrada, "id"> & { id?: number })[]
 ) {
   await db.transaction("rw", db.entradas, async () => {
-    // 1. Buscamos todas las entradas actuales en la BD
     const existentes = await db.entradas.toArray()
-    
-    // 2. Identificamos cuáles fueron eliminadas por el usuario
     const idsNuevos = entradas.map(e => e.id).filter(id => id !== undefined)
     const idsAEliminar = existentes
       .filter(e => !idsNuevos.includes(e.id))
       .map(e => e.id)
 
-    // 3. Si el usuario borró filas, las eliminamos de la BD
     if (idsAEliminar.length > 0) {
       await db.entradas.bulkDelete(idsAEliminar)
     }
-
-    // 4. Actualizamos las existentes e insertamos las nuevas
     if (entradas.length > 0) {
       await db.entradas.bulkPut(entradas as Entrada[])
     }
@@ -57,11 +51,22 @@ export function useVentas(): VentaConDetalles[] | undefined {
 
 export async function guardarVenta(
   metodoPago: Venta["metodoPago"],
-  carrito: ItemCarrito[]
+  carrito: ItemCarrito[],
+  cuenta?: Venta["cuenta"]
 ) {
   await db.transaction("rw", db.ventas, db.venta_detalles, async () => {
     const total = carrito.reduce((acc, item) => acc + item.cantidad * item.precioUnitario, 0)
-    const ventaId = (await db.ventas.add({ metodoPago, total })) as number
+
+    const nuevaVenta: Omit<Venta, "id"> = {
+      metodoPago,
+      total,
+      fecha: Date.now(),
+    }
+    if (metodoPago === "transferencia" && cuenta) {
+      nuevaVenta.cuenta = cuenta
+    }
+
+    const ventaId = (await db.ventas.add(nuevaVenta as Venta)) as number
 
     const detalles: Omit<VentaDetalle, "id">[] = carrito.map((item) => ({
       ventaId,
@@ -94,7 +99,7 @@ export async function modificarVenta(
   await db.transaction("rw", db.ventas, db.venta_detalles, async () => {
     await db.ventas.update(ventaId, { total: nuevoTotal, metodoPago })
     await db.venta_detalles.where("ventaId").equals(ventaId).delete()
-    
+
     const detallesActualizados = nuevosDetalles.map(d => ({
       ventaId,
       entradaId: d.entradaId,
@@ -103,7 +108,7 @@ export async function modificarVenta(
       precioUnitario: d.precioUnitario,
       subtotal: d.cantidad * d.precioUnitario
     }))
-    
+
     await db.venta_detalles.bulkAdd(detallesActualizados)
   })
 }

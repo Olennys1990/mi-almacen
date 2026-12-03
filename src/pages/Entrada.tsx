@@ -154,7 +154,7 @@ export default function EntradaPage() {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-full min-w-[120px] font-bold">Producto</TableHead>
-                <TableHead className="text-center font-bold w-[110px]">Cat.</TableHead>
+                <TableHead className="text-center font-bold w-[60px]">Cat.</TableHead>
                 <TableHead className="text-center font-bold w-[70px]">Precio</TableHead>
                 <TableHead className="text-center font-bold w-[60px]">Cant.</TableHead>
                 <TableHead className="w-[44px]"></TableHead>
@@ -179,18 +179,24 @@ export default function EntradaPage() {
                         className="border-0 bg-transparent shadow-none focus-visible:ring-1 px-1 w-full text-sm"
                       />
                     </TableCell>
-                    <TableCell className="p-1">
-                      <select
-                        value={fila.categoria}
-                        onChange={(e) => actualizarFila(fila.idLocal, "categoria", e.target.value)}
-                        className="w-full h-8 text-xs px-0.5 text-center rounded border-0 bg-transparent focus-visible:ring-1 focus-visible:ring-ring outline-none cursor-pointer"
-                      >
-                        <option value="">—</option>
-                        {CATEGORIAS.map((c) => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
-                      </select>
-                    </TableCell>
+<TableCell className="p-1">
+  <div className="relative w-full h-8">
+    <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-semibold">
+      {fila.categoria ? fila.categoria.charAt(0) : "—"}
+    </span>
+    <select
+      value={fila.categoria}
+      onChange={(e) => actualizarFila(fila.idLocal, "categoria", e.target.value)}
+      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+      aria-label="Categoría"
+    >
+      <option value="">—</option>
+      {CATEGORIAS.map((c) => (
+        <option key={c} value={c}>{c}</option>
+      ))}
+    </select>
+  </div>
+</TableCell>
                     <TableCell className="p-1">
                       <Input
                         type="number"
