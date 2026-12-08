@@ -1,15 +1,15 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Coffee, Pizza, PackageOpen, Download, ChevronDown, TrendingUp, Eye, EyeOff } from "lucide-react";
+import { Coffee, Pizza, PackageOpen, Download, ChevronDown, TrendingUp, Eye, EyeOff, Store, Wallet, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { exportarTurno } from "@/lib/backup";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useEntradas, useVentas } from "@/lib/hooks/useTurno";
+import { useEntradas, useVentas, useConfig } from "@/lib/hooks/useTurno";
 import { CATEGORIAS, type Categoria } from "@/lib/categorias";
 
 type PorCategoria = Record<Categoria | "Sin cat.", number>;
 
-const CATS_SIN_PIZ: readonly Categoria[] = CATEGORIAS.filter((c) => c !== "Piz.");
+const CATS_CAFETERIA: readonly Categoria[] = CATEGORIAS.filter((c) => c !== "Piz" && c !== "Mio");
 
 function initCategorias(): PorCategoria {
   const base = { "Sin cat.": 0 } as PorCategoria;
@@ -48,20 +48,19 @@ function DesgloseCategorias({
 export default function Estado() {
   const entradas = useEntradas();
   const ventas = useVentas();
+  const config = useConfig();
   
-  // Estados para los detalles generales
   const [expandidoGeneral, setExpandidoGeneral] = useState(false);
   const [expandidoCafeteria, setExpandidoCafeteria] = useState(false);
   
-  // Estados para los ojitos de las cuentas de transferencia
   const [verCuentasGen, setVerCuentasGen] = useState(false);
   const [verCuentasCaf, setVerCuentasCaf] = useState(false);
+  const [verCuentasMio, setVerCuentasMio] = useState(false);
   const [verCuentasPiz, setVerCuentasPiz] = useState(false);
 
   const resumen = useMemo(() => {
     if (!entradas) return null;
 
-    // --- GENERAL (todo, incluye pizzas) ---
     let generalTotal = 0;
     let generalEfectivo = 0;
     let generalTransferencia = 0;
@@ -71,7 +70,6 @@ export default function Estado() {
     const generalEfPorCat = initCategorias();
     const generalTrPorCat = initCategorias();
 
-    // --- CAFETERÍA (sin pizzas) ---
     let cafTotal = 0;
     let cafEfectivo = 0;
     let cafTransferencia = 0;
@@ -81,7 +79,12 @@ export default function Estado() {
     const cafEfPorCat = initCategorias();
     const cafTrPorCat = initCategorias();
 
-    // --- PIZZAS (solo Piz.) ---
+    let mioTotal = 0;
+    let mioEfectivo = 0;
+    let mioTransferencia = 0;
+    let mioTrPersonal = 0;
+    let mioTrEmpresarial = 0;
+
     let pizTotal = 0;
     let pizEfectivo = 0;
     let pizTransferencia = 0;
@@ -90,9 +93,9 @@ export default function Estado() {
 
     const ventasPorProducto: Record<number, { cant: number; imp: number }> = {};
 
-    const mapaCategorias: Record<number, Categoria | "Sin cat."> = {};
+    const mapaCategorias: Record<number, string> = {};
     entradas.forEach((e) => {
-      mapaCategorias[e.id] = e.categoria || "Sin cat.";
+      mapaCategorias[e.id] = (e.categoria || "Sin cat.").trim();
     });
 
     ventas?.forEach((v) => {
@@ -103,23 +106,22 @@ export default function Estado() {
         ventasPorProducto[d.entradaId].cant += d.cantidad;
         ventasPorProducto[d.entradaId].imp += d.subtotal;
 
-        const cat = mapaCategorias[d.entradaId] || "Sin cat.";
+        const catRaw = mapaCategorias[d.entradaId] || "Sin cat.";
+        const cat = catRaw as Categoria | "Sin cat.";
 
-        // GENERAL
         generalTotal += d.subtotal;
-        generalPorCat[cat] += d.subtotal;
+        generalPorCat[cat] = (generalPorCat[cat] || 0) + d.subtotal;
         if (esEfectivo) {
           generalEfectivo += d.subtotal;
-          generalEfPorCat[cat] += d.subtotal;
+          generalEfPorCat[cat] = (generalEfPorCat[cat] || 0) + d.subtotal;
         } else {
           generalTransferencia += d.subtotal;
-          generalTrPorCat[cat] += d.subtotal;
+          generalTrPorCat[cat] = (generalTrPorCat[cat] || 0) + d.subtotal;
           if (v.cuenta === "personal") generalTrPersonal += d.subtotal;
           else if (v.cuenta === "empresarial") generalTrEmpresarial += d.subtotal;
         }
 
-        // CAFETERÍA vs PIZZAS
-        if (cat === "Piz.") {
+        if (catRaw === "Piz") {
           pizTotal += d.subtotal;
           if (esEfectivo) {
             pizEfectivo += d.subtotal;
@@ -128,15 +130,24 @@ export default function Estado() {
             if (v.cuenta === "personal") pizTrPersonal += d.subtotal;
             else if (v.cuenta === "empresarial") pizTrEmpresarial += d.subtotal;
           }
+        } else if (catRaw === "Mio") {
+          mioTotal += d.subtotal;
+          if (esEfectivo) {
+            mioEfectivo += d.subtotal;
+          } else {
+            mioTransferencia += d.subtotal;
+            if (v.cuenta === "personal") mioTrPersonal += d.subtotal;
+            else if (v.cuenta === "empresarial") mioTrEmpresarial += d.subtotal;
+          }
         } else {
           cafTotal += d.subtotal;
-          cafPorCat[cat] += d.subtotal;
+          cafPorCat[cat] = (cafPorCat[cat] || 0) + d.subtotal;
           if (esEfectivo) {
             cafEfectivo += d.subtotal;
-            cafEfPorCat[cat] += d.subtotal;
+            cafEfPorCat[cat] = (cafEfPorCat[cat] || 0) + d.subtotal;
           } else {
             cafTransferencia += d.subtotal;
-            cafTrPorCat[cat] += d.subtotal;
+            cafTrPorCat[cat] = (cafTrPorCat[cat] || 0) + d.subtotal;
             if (v.cuenta === "personal") cafTrPersonal += d.subtotal;
             else if (v.cuenta === "empresarial") cafTrEmpresarial += d.subtotal;
           }
@@ -149,30 +160,54 @@ export default function Estado() {
       return {
         id: e.id,
         nombre: e.nombre,
+        categoria: e.categoria || "Sin cat.",
         cantidad: e.cantidad,
         vendido: v.cant,
         disponible: e.cantidad - v.cant,
+        precio: e.precio,
         importeTotal: v.imp,
       };
     });
 
     return {
       tabla,
-      // General
       generalTotal, generalEfectivo, generalTransferencia,
       generalTrPersonal, generalTrEmpresarial,
       generalPorCat, generalEfPorCat, generalTrPorCat,
-      // Cafetería
       cafTotal, cafEfectivo, cafTransferencia,
       cafTrPersonal, cafTrEmpresarial,
       cafPorCat, cafEfPorCat, cafTrPorCat,
-      // Pizzas
+      mioTotal, mioEfectivo, mioTransferencia,
+      mioTrPersonal, mioTrEmpresarial,
       pizTotal, pizEfectivo, pizTransferencia,
       pizTrPersonal, pizTrEmpresarial,
     };
   }, [entradas, ventas]);
 
+  const tablaAgrupada = useMemo(() => {
+    if (!resumen) return {};
+    
+    const grupos: Record<string, { productos: typeof resumen.tabla, totalImporte: number }> = {};
+    
+    const orden = [...CATEGORIAS, "Sin cat."];
+    orden.forEach(c => {
+      grupos[c] = { productos: [], totalImporte: 0 };
+    });
+
+    resumen.tabla.forEach(t => {
+      const cat = t.categoria || "Sin cat.";
+      if (!grupos[cat]) grupos[cat] = { productos: [], totalImporte: 0 };
+      grupos[cat].productos.push(t);
+      grupos[cat].totalImporte += t.importeTotal;
+    });
+
+    return grupos;
+  }, [resumen]);
+
   if (!resumen) return <div className="p-6 text-center">Calculando...</div>;
+
+  const saldoEsperadoBilletera = (config?.montoInicialEfectivo || 0) + resumen.generalEfectivo;
+  const saldoEsperadoTarjeta = (config?.montoInicialTarjeta || 0) + resumen.generalTrPersonal;
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-6xl mx-auto pb-[calc(4rem+var(--safe-bottom))] md:pb-6">
@@ -191,11 +226,50 @@ export default function Estado() {
         </Button>
       </div>
 
-      {/* ===================== ÁREA CIERRE TOTAL ===================== */}
+      {/* ===================== SALDOS ESPERADOS (Color Slate) ===================== */}
+      <section>
+        <h2 className="text-xs font-bold flex items-center gap-1.5 text-slate-700 uppercase tracking-wider mb-1.5">
+          <Wallet className="h-4 w-4 text-slate-600" /> Saldos Esperados (Cierre de Cuentas)
+        </h2>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Card className="bg-slate-50 border-slate-200">
+            <CardContent className="px-3 py-2">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-1 mb-1">
+                <span className="text-xs font-semibold text-slate-900 flex items-center gap-1">
+                  <Wallet className="h-3 w-3" /> Billetera
+                </span>
+                <span className="text-sm font-bold text-slate-900 tabular-nums">${saldoEsperadoBilletera}</span>
+              </div>
+              <div className="flex justify-between items-center text-[10px] text-slate-600">
+                <span>Inicial: ${config?.montoInicialEfectivo || 0}</span>
+                <span>+ Ventas: ${resumen.generalEfectivo}</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-slate-50 border-slate-200">
+            <CardContent className="px-3 py-2">
+              <div className="flex justify-between items-center border-b border-slate-200 pb-1 mb-1">
+                <span className="text-xs font-semibold text-slate-900 flex items-center gap-1">
+                  <CreditCard className="h-3 w-3" /> Tarjeta Personal
+                </span>
+                <span className="text-sm font-bold text-slate-900 tabular-nums">${saldoEsperadoTarjeta}</span>
+              </div>
+              <div className="flex justify-between items-center text-[10px] text-slate-600">
+                <span>Inicial: ${config?.montoInicialTarjeta || 0}</span>
+                <span>+ Ventas: ${resumen.generalTrPersonal}</span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* ===================== ÁREA CIERRE TOTAL (Color Slate) ===================== */}
       <section>
         <div className="flex items-center justify-between mb-1.5">
-          <h2 className="text-xs font-bold flex items-center gap-1.5 text-muted-foreground uppercase tracking-wider">
-            <TrendingUp className="h-4 w-4" /> Cierre Total
+          <h2 className="text-xs font-bold flex items-center gap-1.5 text-slate-700 uppercase tracking-wider">
+            <TrendingUp className="h-4 w-4 text-slate-600" /> Cierre Total
           </h2>
           <button
             type="button"
@@ -208,60 +282,56 @@ export default function Estado() {
         </div>
 
         <div className="grid grid-cols-3 gap-2 items-start">
-          {/* Total */}
-          <Card className="bg-primary/5 border-primary/20">
+          <Card className="bg-slate-50 border-slate-200">
             <CardContent className="px-2 py-1">
               <div className="flex justify-between items-center gap-1">
-                <span className="text-[9px] md:text-xs font-semibold text-muted-foreground truncate">Total</span>
-                <span className="text-[11px] md:text-sm font-bold tabular-nums shrink-0">${resumen.generalTotal}</span>
+                <span className="text-[9px] md:text-xs font-semibold text-slate-600 truncate">Total</span>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-slate-900 shrink-0">${resumen.generalTotal}</span>
               </div>
               {expandidoGeneral && (
-                <div className="mt-1 pt-1 border-t border-primary/20">
-                  <DesgloseCategorias datos={resumen.generalPorCat} colorClass="text-primary" cats={CATEGORIAS} />
+                <div className="mt-1 pt-1 border-t border-slate-200">
+                  <DesgloseCategorias datos={resumen.generalPorCat} colorClass="text-slate-900" cats={CATEGORIAS} />
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Efectivo */}
-          <Card className="bg-green-50 border-green-200">
+          <Card className="bg-slate-50 border-slate-200">
             <CardContent className="px-2 py-1">
               <div className="flex justify-between items-center gap-1">
-                <span className="text-[9px] md:text-xs font-semibold text-green-800/70 truncate">Efectivo</span>
-                <span className="text-[11px] md:text-sm font-bold tabular-nums text-green-900 shrink-0">${resumen.generalEfectivo}</span>
+                <span className="text-[9px] md:text-xs font-semibold text-slate-600 truncate">Efectivo</span>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-slate-900 shrink-0">${resumen.generalEfectivo}</span>
               </div>
               {expandidoGeneral && (
-                <div className="mt-1 pt-1 border-t border-green-200">
-                  <DesgloseCategorias datos={resumen.generalEfPorCat} colorClass="text-green-900" cats={CATEGORIAS} />
+                <div className="mt-1 pt-1 border-t border-slate-200">
+                  <DesgloseCategorias datos={resumen.generalEfPorCat} colorClass="text-slate-900" cats={CATEGORIAS} />
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Transferencia */}
-          <Card className="bg-blue-50 border-blue-200">
+          <Card className="bg-slate-50 border-slate-200">
             <CardContent className="px-2 py-1">
               <div className="flex justify-between items-center gap-1">
                 <div className="flex items-center gap-1 min-w-0">
-                  <span className="text-[9px] md:text-xs font-semibold text-blue-800/70 truncate">
+                  <span className="text-[9px] md:text-xs font-semibold text-slate-600 truncate">
                     <span className="md:hidden">Transf.</span>
                     <span className="hidden md:inline">Transferencia</span>
                   </span>
-                  <button onClick={() => setVerCuentasGen(!verCuentasGen)} className="text-blue-700/50 hover:text-blue-900 transition-colors">
+                  <button onClick={() => setVerCuentasGen(!verCuentasGen)} className="text-slate-500 hover:text-slate-900 transition-colors">
                     {verCuentasGen ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   </button>
                 </div>
-                <span className="text-[11px] md:text-sm font-bold tabular-nums text-blue-900 shrink-0">${resumen.generalTransferencia}</span>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-slate-900 shrink-0">${resumen.generalTransferencia}</span>
               </div>
               
-              {/* Desglose por cuenta (al tocar el ojo) */}
               {verCuentasGen && (
-                <div className="mt-1 pt-1 border-t border-blue-200/50 space-y-0.5">
-                  <div className="flex justify-between items-baseline text-[10px] text-blue-900/80">
+                <div className="mt-1 pt-1 border-t border-slate-200 space-y-0.5">
+                  <div className="flex justify-between items-baseline text-[10px] text-slate-600">
                     <span>Personal</span>
                     <span className="font-semibold tabular-nums">${resumen.generalTrPersonal}</span>
                   </div>
-                  <div className="flex justify-between items-baseline text-[10px] text-blue-900/80">
+                  <div className="flex justify-between items-baseline text-[10px] text-slate-600">
                     <span>Empresarial</span>
                     <span className="font-semibold tabular-nums">${resumen.generalTrEmpresarial}</span>
                   </div>
@@ -269,8 +339,8 @@ export default function Estado() {
               )}
 
               {expandidoGeneral && (
-                <div className="mt-1 pt-1 border-t border-blue-200/50">
-                  <DesgloseCategorias datos={resumen.generalTrPorCat} colorClass="text-blue-900" cats={CATEGORIAS} />
+                <div className="mt-1 pt-1 border-t border-slate-200">
+                  <DesgloseCategorias datos={resumen.generalTrPorCat} colorClass="text-slate-900" cats={CATEGORIAS} />
                 </div>
               )}
             </CardContent>
@@ -278,11 +348,11 @@ export default function Estado() {
         </div>
       </section>
 
-      {/* ===================== ÁREA CIERRE CAFETERÍA ===================== */}
+      {/* ===================== ÁREA CIERRE CAFETERÍA (Color Esmeralda) ===================== */}
       <section>
         <div className="flex items-center justify-between mb-1.5">
-          <h2 className="text-xs font-bold flex items-center gap-1.5 text-muted-foreground uppercase tracking-wider">
-            <Coffee className="h-4 w-4" /> Cierre Cafetería
+          <h2 className="text-xs font-bold flex items-center gap-1.5 text-emerald-700 uppercase tracking-wider">
+            <Coffee className="h-4 w-4 text-emerald-600" /> Cierre Cafetería
           </h2>
           <button
             type="button"
@@ -295,59 +365,56 @@ export default function Estado() {
         </div>
 
         <div className="grid grid-cols-3 gap-2 items-start">
-          {/* Total */}
-          <Card className="bg-primary/5 border-primary/20">
+          <Card className="bg-emerald-50 border-emerald-200">
             <CardContent className="px-2 py-1">
               <div className="flex justify-between items-center gap-1">
-                <span className="text-[9px] md:text-xs font-semibold text-muted-foreground truncate">Total</span>
-                <span className="text-[11px] md:text-sm font-bold tabular-nums shrink-0">${resumen.cafTotal}</span>
+                <span className="text-[9px] md:text-xs font-semibold text-emerald-800/70 truncate">Total</span>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-emerald-900 shrink-0">${resumen.cafTotal}</span>
               </div>
               {expandidoCafeteria && (
-                <div className="mt-1 pt-1 border-t border-primary/20">
-                  <DesgloseCategorias datos={resumen.cafPorCat} colorClass="text-primary" cats={CATS_SIN_PIZ} />
+                <div className="mt-1 pt-1 border-t border-emerald-200/50">
+                  <DesgloseCategorias datos={resumen.cafPorCat} colorClass="text-emerald-900" cats={CATS_CAFETERIA} />
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Efectivo */}
-          <Card className="bg-green-50 border-green-200">
+          <Card className="bg-emerald-50 border-emerald-200">
             <CardContent className="px-2 py-1">
               <div className="flex justify-between items-center gap-1">
-                <span className="text-[9px] md:text-xs font-semibold text-green-800/70 truncate">Efectivo</span>
-                <span className="text-[11px] md:text-sm font-bold tabular-nums text-green-900 shrink-0">${resumen.cafEfectivo}</span>
+                <span className="text-[9px] md:text-xs font-semibold text-emerald-800/70 truncate">Efectivo</span>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-emerald-900 shrink-0">${resumen.cafEfectivo}</span>
               </div>
               {expandidoCafeteria && (
-                <div className="mt-1 pt-1 border-t border-green-200">
-                  <DesgloseCategorias datos={resumen.cafEfPorCat} colorClass="text-green-900" cats={CATS_SIN_PIZ} />
+                <div className="mt-1 pt-1 border-t border-emerald-200/50">
+                  <DesgloseCategorias datos={resumen.cafEfPorCat} colorClass="text-emerald-900" cats={CATS_CAFETERIA} />
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Transferencia */}
-          <Card className="bg-blue-50 border-blue-200">
+          <Card className="bg-emerald-50 border-emerald-200">
             <CardContent className="px-2 py-1">
               <div className="flex justify-between items-center gap-1">
                 <div className="flex items-center gap-1 min-w-0">
-                  <span className="text-[9px] md:text-xs font-semibold text-blue-800/70 truncate">
+                  <span className="text-[9px] md:text-xs font-semibold text-emerald-800/70 truncate">
                     <span className="md:hidden">Transf.</span>
                     <span className="hidden md:inline">Transferencia</span>
                   </span>
-                  <button onClick={() => setVerCuentasCaf(!verCuentasCaf)} className="text-blue-700/50 hover:text-blue-900 transition-colors">
+                  <button onClick={() => setVerCuentasCaf(!verCuentasCaf)} className="text-emerald-700/50 hover:text-emerald-900 transition-colors">
                     {verCuentasCaf ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   </button>
                 </div>
-                <span className="text-[11px] md:text-sm font-bold tabular-nums text-blue-900 shrink-0">${resumen.cafTransferencia}</span>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-emerald-900 shrink-0">${resumen.cafTransferencia}</span>
               </div>
 
               {verCuentasCaf && (
-                <div className="mt-1 pt-1 border-t border-blue-200/50 space-y-0.5">
-                  <div className="flex justify-between items-baseline text-[10px] text-blue-900/80">
+                <div className="mt-1 pt-1 border-t border-emerald-200/50 space-y-0.5">
+                  <div className="flex justify-between items-baseline text-[10px] text-emerald-800/80">
                     <span>Personal</span>
                     <span className="font-semibold tabular-nums">${resumen.cafTrPersonal}</span>
                   </div>
-                  <div className="flex justify-between items-baseline text-[10px] text-blue-900/80">
+                  <div className="flex justify-between items-baseline text-[10px] text-emerald-800/80">
                     <span>Empresarial</span>
                     <span className="font-semibold tabular-nums">${resumen.cafTrEmpresarial}</span>
                   </div>
@@ -355,8 +422,8 @@ export default function Estado() {
               )}
 
               {expandidoCafeteria && (
-                <div className="mt-1 pt-1 border-t border-blue-200/50">
-                  <DesgloseCategorias datos={resumen.cafTrPorCat} colorClass="text-blue-900" cats={CATS_SIN_PIZ} />
+                <div className="mt-1 pt-1 border-t border-emerald-200/50">
+                  <DesgloseCategorias datos={resumen.cafTrPorCat} colorClass="text-emerald-900" cats={CATS_CAFETERIA} />
                 </div>
               )}
             </CardContent>
@@ -364,10 +431,67 @@ export default function Estado() {
         </div>
       </section>
 
-      {/* ===================== ÁREA PIZZAS ===================== */}
+      {/* ===================== ÁREA MIO (Color Índigo) ===================== */}
       <section>
-        <h2 className="text-xs font-bold flex items-center gap-1.5 text-muted-foreground uppercase tracking-wider mb-1.5">
-          <Pizza className="h-4 w-4" /> Pizzas
+        <h2 className="text-xs font-bold flex items-center gap-1.5 text-indigo-700 uppercase tracking-wider mb-1.5">
+          <Store className="h-4 w-4 text-indigo-600" /> Mio
+        </h2>
+
+        <div className="grid grid-cols-3 gap-2 items-start">
+          <Card className="bg-indigo-50 border-indigo-200">
+            <CardContent className="px-2 py-1">
+              <div className="flex justify-between items-center gap-1">
+                <span className="text-[9px] md:text-xs font-semibold text-indigo-900/70 truncate">Total</span>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-indigo-900 shrink-0">${resumen.mioTotal}</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-indigo-50 border-indigo-200">
+            <CardContent className="px-2 py-1">
+              <div className="flex justify-between items-center gap-1">
+                <span className="text-[9px] md:text-xs font-semibold text-indigo-900/70 truncate">Efectivo</span>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-indigo-900 shrink-0">${resumen.mioEfectivo}</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-indigo-50 border-indigo-200">
+            <CardContent className="px-2 py-1">
+              <div className="flex justify-between items-center gap-1">
+                <div className="flex items-center gap-1 min-w-0">
+                  <span className="text-[9px] md:text-xs font-semibold text-indigo-900/70 truncate">
+                    <span className="md:hidden">Transf.</span>
+                    <span className="hidden md:inline">Transferencia</span>
+                  </span>
+                  <button onClick={() => setVerCuentasMio(!verCuentasMio)} className="text-indigo-700/50 hover:text-indigo-900 transition-colors">
+                    {verCuentasMio ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  </button>
+                </div>
+                <span className="text-[11px] md:text-sm font-bold tabular-nums text-indigo-900 shrink-0">${resumen.mioTransferencia}</span>
+              </div>
+
+              {verCuentasMio && (
+                <div className="mt-1 pt-1 border-t border-indigo-200/50 space-y-0.5">
+                  <div className="flex justify-between items-baseline text-[10px] text-indigo-900/80">
+                    <span>Personal</span>
+                    <span className="font-semibold tabular-nums">${resumen.mioTrPersonal}</span>
+                  </div>
+                  <div className="flex justify-between items-baseline text-[10px] text-indigo-900/80">
+                    <span>Empresarial</span>
+                    <span className="font-semibold tabular-nums">${resumen.mioTrEmpresarial}</span>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* ===================== ÁREA PIZZAS (Color Ámbar) ===================== */}
+      <section>
+        <h2 className="text-xs font-bold flex items-center gap-1.5 text-amber-700 uppercase tracking-wider mb-1.5">
+          <Pizza className="h-4 w-4 text-amber-600" /> Pizzas
         </h2>
 
         <div className="grid grid-cols-3 gap-2 items-start">
@@ -421,7 +545,6 @@ export default function Estado() {
         </div>
       </section>
 
-      {/* ===================== INVENTARIO ===================== */}
       <Card>
         <CardHeader className="border-b pb-2">
           <CardTitle className="flex gap-2 items-center">
@@ -434,23 +557,42 @@ export default function Estado() {
               <TableRow>
                 <TableHead className="text-left font-bold">Producto</TableHead>
                 <TableHead className="text-center font-bold">Cant. I.</TableHead>
-                <TableHead className="text-center font-bold">Cant. V.</TableHead>
                 <TableHead className="text-center font-bold">Cant. F.</TableHead>
+                <TableHead className="text-center font-bold">Cant. V.</TableHead>
+                <TableHead className="text-center font-bold">Precio</TableHead>
                 <TableHead className="text-right font-bold">Importe</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {resumen.tabla.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell className="font-medium">{t.nombre}</TableCell>
-                  <TableCell className="text-center">{t.cantidad}</TableCell>
-                  <TableCell className="text-center">{t.vendido}</TableCell>
-                  <TableCell className={`text-center ${t.disponible === 0 ? "text-destructive" : "text-primary"}`}>
-                    {t.disponible}
-                  </TableCell>
-                  <TableCell className="text-right">${t.importeTotal}</TableCell>
-                </TableRow>
-              ))}
+              {Object.entries(tablaAgrupada).map(([cat, grupo]) => {
+                if (grupo.productos.length === 0) return null;
+                
+                return (
+                  <Fragment key={cat}>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40 border-b border-muted-foreground/20">
+                      <TableCell colSpan={5} className="text-left font-bold text-xs md:text-sm py-1.5 pl-2">
+                        Total {cat}:
+                      </TableCell>
+                      <TableCell className="text-right font-bold text-xs md:text-sm py-1.5 pr-2">
+                        ${grupo.totalImporte}
+                      </TableCell>
+                    </TableRow>
+
+                    {grupo.productos.map((t) => (
+                      <TableRow key={t.id}>
+                        <TableCell className="font-medium">{t.nombre}</TableCell>
+                        <TableCell className="text-center">{t.cantidad}</TableCell>
+                        <TableCell className={`text-center ${t.disponible === 0 ? "text-destructive" : "text-primary"}`}>
+                          {t.disponible}
+                        </TableCell>
+                        <TableCell className="text-center">{t.vendido}</TableCell>
+                        <TableCell className="text-center">{t.precio}</TableCell>
+                        <TableCell className="text-right">${t.importeTotal}</TableCell>
+                      </TableRow>
+                    ))}
+                  </Fragment>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>

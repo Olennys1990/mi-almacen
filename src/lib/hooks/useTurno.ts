@@ -10,9 +10,16 @@ export interface ItemCarrito {
 
 export type VentaConDetalles = Venta & { detalles: VentaDetalle[] }
 
-// --- ENTRADAS ---
 export function useEntradas() {
   return useLiveQuery(() => db.entradas.orderBy("nombre").toArray())
+}
+
+export function useConfig() {
+  return useLiveQuery(() => db.config.get(1))
+}
+
+export async function guardarConfig(montoInicialEfectivo: number, montoInicialTarjeta: number) {
+  await db.config.put({ id: 1, montoInicialEfectivo, montoInicialTarjeta })
 }
 
 export async function guardarEntradas(
@@ -34,7 +41,6 @@ export async function guardarEntradas(
   })
 }
 
-// --- VENTAS ---
 export function useVentas(): VentaConDetalles[] | undefined {
   return useLiveQuery(async () => {
     const [ventas, detalles] = await Promise.all([
@@ -113,11 +119,11 @@ export async function modificarVenta(
   })
 }
 
-// --- RESET DEL TURNO ---
 export async function limpiarTurno() {
-  await db.transaction("rw", db.entradas, db.ventas, db.venta_detalles, async () => {
+  await db.transaction("rw", db.entradas, db.ventas, db.venta_detalles, db.config, async () => {
     await db.entradas.clear()
     await db.ventas.clear()
     await db.venta_detalles.clear()
+    await db.config.put({ id: 1, montoInicialEfectivo: 0, montoInicialTarjeta: 0 })
   })
 }

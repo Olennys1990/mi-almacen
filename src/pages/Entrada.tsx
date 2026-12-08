@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, RefreshCcw, Save, CheckCircle2, Upload } from "lucide-react";
+import { Plus, Trash2, RefreshCcw, Save, CheckCircle2, Upload, Wallet, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useEntradas, limpiarTurno, guardarEntradas } from "@/lib/hooks/useTurno";
+import { useEntradas, limpiarTurno, guardarEntradas, guardarConfig, useConfig } from "@/lib/hooks/useTurno";
 import { importarTurno } from "@/lib/backup";
 import { CATEGORIAS, type Categoria } from "@/lib/categorias";
 
@@ -23,8 +23,12 @@ interface FilaEditable {
 
 export default function EntradaPage() {
   const entradasDB = useEntradas();
+  const configDB = useConfig();
 
   const [filas, setFilas] = useState<FilaEditable[]>([]);
+  const [fondoEfectivo, setFondoEfectivo] = useState("");
+  const [fondoTarjeta, setFondoTarjeta] = useState("");
+  
   const [hayCambios, setHayCambios] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [guardadoExitoso, setGuardadoExitoso] = useState(false);
@@ -38,7 +42,7 @@ export default function EntradaPage() {
   const [ultimaFila, setUltimaFila] = useState<string | null>(null);
 
   useEffect(() => {
-    if (entradasDB && !inicializado.current) {
+    if (entradasDB && configDB && !inicializado.current) {
       setFilas(
         entradasDB.map((e) => ({
           idLocal: crypto.randomUUID(),
@@ -49,9 +53,11 @@ export default function EntradaPage() {
           cantidad: String(e.cantidad),
         }))
       );
+      setFondoEfectivo(String(configDB.montoInicialEfectivo || ""));
+      setFondoTarjeta(String(configDB.montoInicialTarjeta || ""));
       inicializado.current = true;
     }
-  }, [entradasDB]);
+  }, [entradasDB, configDB]);
 
   useEffect(() => {
     if (ultimaFila && inputRefs.current[ultimaFila]) {
@@ -87,11 +93,6 @@ export default function EntradaPage() {
   async function guardarTodo() {
     const filasValidas = filas.filter((f) => f.nombre.trim() !== "");
 
-    if (filasValidas.length === 0) {
-      alert("Debes añadir al menos un producto con nombre.");
-      return;
-    }
-
     setGuardando(true);
 
     await guardarEntradas(
@@ -104,6 +105,11 @@ export default function EntradaPage() {
       }))
     );
 
+    await guardarConfig(
+      fondoEfectivo.trim() === "" ? 0 : Number(fondoEfectivo),
+      fondoTarjeta.trim() === "" ? 0 : Number(fondoTarjeta)
+    );
+
     setGuardando(false);
     setHayCambios(false);
     setGuardadoExitoso(true);
@@ -113,6 +119,8 @@ export default function EntradaPage() {
   function ejecutarReset() {
     limpiarTurno();
     setFilas([]);
+    setFondoEfectivo("");
+    setFondoTarjeta("");
     setResetAbierto(false);
     setHayCambios(false);
   }
@@ -148,13 +156,36 @@ export default function EntradaPage() {
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-2">
+        <div className="relative">
+          <Wallet className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            type="number"
+            value={fondoEfectivo}
+            onChange={(e) => { setFondoEfectivo(e.target.value); setHayCambios(true); }}
+            placeholder="Fondo Efectivo"
+            className="pl-8 h-10 text-sm"
+          />
+        </div>
+        <div className="relative">
+          <CreditCard className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            type="number"
+            value={fondoTarjeta}
+            onChange={(e) => { setFondoTarjeta(e.target.value); setHayCambios(true); }}
+            placeholder="Fondo Tarjeta"
+            className="pl-8 h-10 text-sm"
+          />
+        </div>
+      </div>
+
       <Card>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-full min-w-[120px] font-bold">Producto</TableHead>
-                <TableHead className="text-center font-bold w-[60px]">Cat.</TableHead>
+                <TableHead className="text-center font-bold w-[110px]">Cat.</TableHead>
                 <TableHead className="text-center font-bold w-[70px]">Precio</TableHead>
                 <TableHead className="text-center font-bold w-[60px]">Cant.</TableHead>
                 <TableHead className="w-[44px]"></TableHead>
@@ -179,24 +210,24 @@ export default function EntradaPage() {
                         className="border-0 bg-transparent shadow-none focus-visible:ring-1 px-1 w-full text-sm"
                       />
                     </TableCell>
-<TableCell className="p-1">
-  <div className="relative w-full h-8">
-    <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-semibold">
-      {fila.categoria ? fila.categoria.charAt(0) : "—"}
-    </span>
-    <select
-      value={fila.categoria}
-      onChange={(e) => actualizarFila(fila.idLocal, "categoria", e.target.value)}
-      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-      aria-label="Categoría"
-    >
-      <option value="">—</option>
-      {CATEGORIAS.map((c) => (
-        <option key={c} value={c}>{c}</option>
-      ))}
-    </select>
-  </div>
-</TableCell>
+                    <TableCell className="p-1">
+                      <div className="relative w-full h-8">
+                        <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-semibold">
+                          {fila.categoria ? fila.categoria.charAt(0) : "—"}
+                        </span>
+                        <select
+                          value={fila.categoria}
+                          onChange={(e) => actualizarFila(fila.idLocal, "categoria", e.target.value)}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          aria-label="Categoría"
+                        >
+                          <option value="">—</option>
+                          {CATEGORIAS.map((c) => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </TableCell>
                     <TableCell className="p-1">
                       <Input
                         type="number"

@@ -10,6 +10,34 @@ const DENOMINACIONES = [1000, 500, 200, 100, 50, 20, 10] as const
 type Billetes = Record<number, number>
 type Cuenta = "personal" | "empresarial"
 
+function getProductColors(categoria: string) {
+  if (categoria === "Piz") {
+    return {
+      base: "border-amber-200 bg-amber-50/40 hover:bg-amber-100/50",
+      selected: "border-2 border-amber-500 bg-amber-100 shadow-inner",
+      title: "text-amber-950",
+      price: "text-amber-700",
+      stock: "text-amber-700/70",
+    };
+  }
+  if (categoria === "Mio") {
+    return {
+      base: "border-indigo-200 bg-indigo-50/40 hover:bg-indigo-100/50",
+      selected: "border-2 border-indigo-500 bg-indigo-100 shadow-inner",
+      title: "text-indigo-950",
+      price: "text-indigo-700",
+      stock: "text-indigo-700/70",
+    };
+  }
+  return {
+    base: "border-emerald-200 bg-emerald-50/40 hover:bg-emerald-100/50",
+    selected: "border-2 border-emerald-500 bg-emerald-100 shadow-inner",
+    title: "text-emerald-950",
+    price: "text-emerald-700",
+    stock: "text-emerald-700/70",
+  };
+}
+
 export default function Ventas() {
   const entradas = useEntradas()
   const ventas = useVentas()
@@ -161,30 +189,30 @@ export default function Ventas() {
               const enCarrito = carrito.find(c => c.entradaId === p.id)?.cantidad || 0
               const stockRestanteReal = p.stock - enCarrito
               const estaSeleccionado = enCarrito > 0
+              const colors = getProductColors(p.categoria || "")
+
               return (
                 <div
                   key={p.id}
                   onClick={(e) => manejarClickProducto(e, p, enCarrito)}
-                  className={`h-20 flex flex-col justify-between p-2 rounded-xl transition-all select-none relative ${
-                    estaSeleccionado
-                      ? "border-2 border-primary bg-primary/5 shadow-inner cursor-pointer"
-                      : "border border-muted bg-background shadow-sm cursor-pointer hover:bg-muted/50"
+                  className={`h-20 flex flex-col justify-between p-2 rounded-xl transition-all select-none relative cursor-pointer ${
+                    estaSeleccionado ? colors.selected : colors.base
                   }`}
                 >
                   <div className="flex justify-between items-center w-full gap-2 z-10 pointer-events-none">
-                    <span className="font-bold text-sm leading-tight truncate flex-1">{p.nombre}</span>
-                    <span className="text-xs font-semibold text-primary shrink-0">${p.precio}</span>
+                    <span className={`font-bold text-sm leading-tight truncate flex-1 ${colors.title}`}>{p.nombre}</span>
+                    <span className={`text-xs font-semibold shrink-0 ${colors.price}`}>${p.precio}</span>
                   </div>
                   <div className="w-full flex items-end justify-between mt-1 z-10 pointer-events-none">
-                    <span className={`text-[10px] font-medium pb-1 ${stockRestanteReal <= 2 ? "text-red-600" : "text-muted-foreground"}`}>
+                    <span className={`text-[10px] font-medium pb-1 ${stockRestanteReal <= 2 ? "text-red-600" : colors.stock}`}>
                       Quedan {stockRestanteReal}
                     </span>
                     {estaSeleccionado ? (
                       <div className="flex items-center gap-2">
-                        <span className="text-xl font-black text-primary leading-none">{enCarrito}</span>
+                        <span className={`text-xl font-black leading-none ${colors.price}`}>{enCarrito}</span>
                       </div>
                     ) : (
-                      <span className="text-[10px] font-medium text-muted-foreground/70 uppercase tracking-wider pb-1">
+                      <span className={`text-[10px] font-medium uppercase tracking-wider pb-1 ${colors.stock} opacity-70`}>
                         Toca para añadir
                       </span>
                     )}
@@ -371,10 +399,7 @@ export default function Ventas() {
                 <ImageOff className="h-10 w-10 text-red-500 mb-2" />
                 <p className="text-sm font-bold text-red-700 mb-1">No se pudo cargar el QR</p>
                 <p className="text-[10px] text-red-600 break-all mb-2">
-                  {qrSrc}
-                </p>
-                <p className="text-[10px] text-muted-foreground">
-                  Verifica que el archivo existe en <code className="bg-white px-1 rounded">public/</code> con ese nombre exacto (minúsculas y guion).
+                  (Error al importar módulo)
                 </p>
               </div>
             ) : (
