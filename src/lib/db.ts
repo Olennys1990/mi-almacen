@@ -7,6 +7,7 @@ export interface Entrada {
   categoria: Categoria | "";
   precio: number;
   cantidad: number;
+  cantidadExtra: number; // <-- NUEVO
 }
 
 export interface Venta {
@@ -40,11 +41,16 @@ const db = new Dexie("MiAlmacenDB") as Dexie & {
   config: EntityTable<ConfigTurno, "id">;
 };
 
-db.version(11).stores({
+db.version(12).stores({
   entradas: "++id, nombre, categoria",
   ventas: "++id, metodoPago, fecha",
   venta_detalles: "++id, ventaId, entradaId",
   config: "++id",
+}).upgrade(tx => {
+  // Si alguien tiene datos de la v11, los pasamos a la v12 poniendo cantidadExtra a 0
+  return tx.table("entradas").toCollection().modify(e => {
+    e.cantidadExtra = 0;
+  });
 });
 
 export { db };

@@ -11,6 +11,7 @@ import {
 import { useEntradas, limpiarTurno, guardarEntradas, guardarConfig, useConfig } from "@/lib/hooks/useTurno";
 import { importarTurno } from "@/lib/backup";
 import { CATEGORIAS, type Categoria } from "@/lib/categorias";
+import { usePrivacy } from "@/lib/hooks/usePrivacy";
 
 interface FilaEditable {
   idLocal: string;
@@ -19,11 +20,13 @@ interface FilaEditable {
   categoria: Categoria | "";
   precio: string;
   cantidad: string;
+  cantidadExtra: string;
 }
 
 export default function EntradaPage() {
   const entradasDB = useEntradas();
   const configDB = useConfig();
+  const { hideMio } = usePrivacy();
 
   const [filas, setFilas] = useState<FilaEditable[]>([]);
   const [fondoEfectivo, setFondoEfectivo] = useState("");
@@ -51,6 +54,7 @@ export default function EntradaPage() {
           categoria: e.categoria ?? "",
           precio: String(e.precio),
           cantidad: String(e.cantidad),
+          cantidadExtra: String(e.cantidadExtra || 0),
         }))
       );
       setFondoEfectivo(String(configDB.montoInicialEfectivo || ""));
@@ -74,7 +78,8 @@ export default function EntradaPage() {
       nombre: "",
       categoria: "",
       precio: "",
-      cantidad: ""
+      cantidad: "",
+      cantidadExtra: ""
     }]);
     setUltimaFila(nuevoId)
     setHayCambios(true);
@@ -102,6 +107,7 @@ export default function EntradaPage() {
         categoria: f.categoria,
         precio: f.precio.trim() === "" ? 0 : Number(f.precio),
         cantidad: f.cantidad.trim() === "" ? 0 : Number(f.cantidad),
+        cantidadExtra: f.cantidadExtra.trim() === "" ? 0 : Number(f.cantidadExtra),
       }))
     );
 
@@ -185,74 +191,88 @@ export default function EntradaPage() {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-full min-w-[120px] font-bold">Producto</TableHead>
-                <TableHead className="text-center font-bold w-[110px]">Cat.</TableHead>
-                <TableHead className="text-center font-bold w-[70px]">Precio</TableHead>
-                <TableHead className="text-center font-bold w-[60px]">Cant.</TableHead>
+                <TableHead className="text-center font-bold w-[70px]">Cat.</TableHead>
+                <TableHead className="text-center font-bold w-[60px]">Precio</TableHead>
+                <TableHead className="text-center font-bold w-[50px]">Cant.</TableHead>
+                <TableHead className="text-center font-bold w-[50px]">C. Ext.</TableHead>
                 <TableHead className="w-[44px]"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filas.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="p-8 text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="p-8 text-center text-muted-foreground">
                     No hay productos. Usa la barra inferior para añadir el primero.
                   </TableCell>
                 </TableRow>
               ) : (
-                filas.map((fila) => (
-                  <TableRow key={fila.idLocal} className="hover:bg-muted/10">
-                    <TableCell className="p-1">
-                      <Input
-                        ref={(el) => { inputRefs.current[fila.idLocal] = el }}
-                        value={fila.nombre}
-                        onChange={(e) => actualizarFila(fila.idLocal, "nombre", e.target.value)}
-                        placeholder="Ej: Café"
-                        className="border-0 bg-transparent shadow-none focus-visible:ring-1 px-1 w-full text-sm"
-                      />
-                    </TableCell>
-                    <TableCell className="p-1">
-                      <div className="relative w-full h-8">
-                        <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-semibold">
-                          {fila.categoria ? fila.categoria.charAt(0) : "—"}
-                        </span>
-                        <select
-                          value={fila.categoria}
-                          onChange={(e) => actualizarFila(fila.idLocal, "categoria", e.target.value)}
-                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                          aria-label="Categoría"
-                        >
-                          <option value="">—</option>
-                          {CATEGORIAS.map((c) => (
-                            <option key={c} value={c}>{c}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </TableCell>
-                    <TableCell className="p-1">
-                      <Input
-                        type="number"
-                        value={fila.precio}
-                        onChange={(e) => actualizarFila(fila.idLocal, "precio", e.target.value)}
-                        placeholder="0"
-                        className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-center px-1 w-full text-sm"
-                      />
-                    </TableCell>
-                    <TableCell className="p-1">
-                      <Input
-                        type="number"
-                        value={fila.cantidad}
-                        onChange={(e) => actualizarFila(fila.idLocal, "cantidad", e.target.value)}
-                        placeholder="0"
-                        className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-center px-1 w-full font-medium text-sm"
-                      />
-                    </TableCell>
-                    <TableCell className="p-1 text-center">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setFilaAEliminar(fila.idLocal)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
+                filas.map((fila) => {
+                  if (hideMio && fila.categoria === "Mio") return null;
+                  
+                  return (
+                    <TableRow key={fila.idLocal} className="hover:bg-muted/10">
+                      <TableCell className="p-1">
+                        <Input
+                          ref={(el) => { inputRefs.current[fila.idLocal] = el }}
+                          value={fila.nombre}
+                          onChange={(e) => actualizarFila(fila.idLocal, "nombre", e.target.value)}
+                          placeholder="Ej: Café"
+                          className="border-0 bg-transparent shadow-none focus-visible:ring-1 px-1 w-full text-sm"
+                        />
+                      </TableCell>
+                      <TableCell className="p-1">
+                        <div className="relative w-full h-8">
+                          <span className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-semibold">
+                            {fila.categoria ? fila.categoria.charAt(0) : "—"}
+                          </span>
+                          <select
+                            value={fila.categoria}
+                            onChange={(e) => actualizarFila(fila.idLocal, "categoria", e.target.value)}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            aria-label="Categoría"
+                          >
+                            <option value="">—</option>
+                            {CATEGORIAS.map((c) => (
+                              <option key={c} value={c}>{c}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </TableCell>
+                      <TableCell className="p-1">
+                        <Input
+                          type="number"
+                          value={fila.precio}
+                          onChange={(e) => actualizarFila(fila.idLocal, "precio", e.target.value)}
+                          placeholder="0"
+                          className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-center px-1 w-full text-sm"
+                        />
+                      </TableCell>
+                      <TableCell className="p-1">
+                        <Input
+                          type="number"
+                          value={fila.cantidad}
+                          onChange={(e) => actualizarFila(fila.idLocal, "cantidad", e.target.value)}
+                          placeholder="0"
+                          className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-center px-1 w-full font-medium text-sm"
+                        />
+                      </TableCell>
+                      <TableCell className="p-1">
+                        <Input
+                          type="number"
+                          value={fila.cantidadExtra}
+                          onChange={(e) => actualizarFila(fila.idLocal, "cantidadExtra", e.target.value)}
+                          placeholder="0"
+                          className="border-0 bg-transparent shadow-none focus-visible:ring-1 text-center px-1 w-full font-medium text-sm text-primary"
+                        />
+                      </TableCell>
+                      <TableCell className="p-1 text-center">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => setFilaAEliminar(fila.idLocal)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
               )}
             </TableBody>
           </Table>

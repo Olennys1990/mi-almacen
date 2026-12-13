@@ -8,7 +8,7 @@ export async function exportarTurno() {
     const config = await db.config.toArray()
 
     const backupData = {
-      version: 11,
+      version: 12,
       fecha: new Date().toISOString(),
       entradas,
       ventas,

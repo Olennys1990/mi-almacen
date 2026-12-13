@@ -3,6 +3,7 @@ import { CheckCircle2, CreditCard, AlertCircle, Trash2, X, ImageOff } from "luci
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { useEntradas, useVentas, guardarVenta, type ItemCarrito } from "@/lib/hooks/useTurno"
+import { usePrivacy } from "@/lib/hooks/usePrivacy" // <-- NUEVO
 import qrPersonalImg from "@/assets/qr-personal.png"
 import qrEmpresarialImg from "@/assets/qr-empresarial.png"
 
@@ -41,6 +42,7 @@ function getProductColors(categoria: string) {
 export default function Ventas() {
   const entradas = useEntradas()
   const ventas = useVentas()
+  const { hideMio } = usePrivacy() // <-- NUEVO
 
   const [carrito, setCarrito] = useState<ItemCarrito[]>([])
   const [metodoPago, setMetodoPago] = useState<"efectivo" | "transferencia">("efectivo")
@@ -54,7 +56,9 @@ export default function Ventas() {
   const inventarioDisponible = useMemo(() => {
     if (!entradas) return {}
     const disponible: Record<number, number> = {}
-    entradas.forEach(e => { disponible[e.id] = e.cantidad })
+    entradas.forEach(e => { 
+      disponible[e.id] = e.cantidad + (e.cantidadExtra || 0) 
+    })
     ventas?.forEach(v => {
       v.detalles.forEach(d => {
         if (disponible[d.entradaId] !== undefined) {
@@ -70,7 +74,8 @@ export default function Ventas() {
     return entradas
       .map(e => ({ ...e, stock: inventarioDisponible[e.id] || 0 }))
       .filter(e => e.stock > 0)
-  }, [entradas, inventarioDisponible])
+      .filter(e => !(hideMio && e.categoria === "Mio")) // <-- FILTRO DE PRIVACIDAD
+  }, [entradas, inventarioDisponible, hideMio]) // <-- Añadido hideMio a las dependencias
 
   const total = carrito.reduce((acc, item) => acc + (item.cantidad * item.precioUnitario), 0)
   const totalRecibido = DENOMINACIONES.reduce((acc, d) => acc + (billetes[d] || 0) * d, 0)

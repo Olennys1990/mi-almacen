@@ -1,3 +1,4 @@
+import { PrivacyProvider } from "@/lib/hooks/usePrivacy";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import AppLayout from "@/components/layouts/AppLayout";
@@ -17,18 +18,20 @@ function CargandoPantalla() {
 
 function App() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <Suspense fallback={<CargandoPantalla />}>
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route index element={<Entrada />} />
-            <Route path="ventas" element={<Ventas />} />
-            <Route path="historial" element={<Historial />} />
-            <Route path="estado" element={<Estado />} />
-          </Route>
-        </Routes>
-      </Suspense>
-    </BrowserRouter>
+    <PrivacyProvider>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <Suspense fallback={<CargandoPantalla />}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route index element={<Entrada />} />
+              <Route path="ventas" element={<Ventas />} />
+              <Route path="historial" element={<Historial />} />
+              <Route path="estado" element={<Estado />} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </PrivacyProvider>
   );
 }
 
