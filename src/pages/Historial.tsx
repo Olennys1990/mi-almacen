@@ -3,7 +3,7 @@ import { Receipt, Banknote, CreditCard, ChevronDown, Plus, Minus, Trash2, Lock, 
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { useVentas, useEntradas, modificarVenta, type VentaConDetalles } from "@/lib/hooks/useTurno"
+import { useVentas, useEntradas, modificarVenta } from "@/lib/hooks/useTurno"
 import { usePrivacy } from "@/lib/hooks/usePrivacy"
 import { CATEGORIAS, type Categoria } from "@/lib/categorias"
 
@@ -206,7 +206,7 @@ export default function Historial() {
             No hay ventas que coincidan con los filtros seleccionados.
           </div>
         ) : (
-          ventasFiltradas.map((venta, index) => {
+          ventasFiltradas.map((venta) => {
             const isAbierta = ventaAbierta === venta.id
             // Calculamos el número de venta original basándonos en el índice en el array completo
             const numeroVenta = (ventas?.length || 0) - ventasOrdenadas.indexOf(venta)
